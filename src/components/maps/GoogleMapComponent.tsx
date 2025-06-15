@@ -3,7 +3,7 @@ import { Loader } from '@googlemaps/js-api-loader';
 import { CurbsideSpace } from '../../types';
 import { searchNearbyParking, searchEVCharging, ParkopediaSpot, parkopediaAPI } from '../../lib/parkopedia';
 import { getNearbyEVChargers, EnodeCharger } from '../../lib/enode';
-import { Navigation, Zap, Route, AlertTriangle, MapPin, RefreshCw, Info, Battery, Loader2 } from 'lucide-react';
+import { Navigation, Zap, Route, AlertTriangle, MapPin, RefreshCw, Info, Battery, Loader2, Maximize, Minimize } from 'lucide-react';
 
 interface GoogleMapComponentProps {
   spaces: CurbsideSpace[];
@@ -40,6 +40,7 @@ const GoogleMapComponent: React.FC<GoogleMapComponentProps> = ({
   const [dataSourceInfo, setDataSourceInfo] = useState<{ source: string; description: string }>({ source: '', description: '' });
   const [locationLoading, setLocationLoading] = useState(true);
   const [currentCity, setCurrentCity] = useState<string>('');
+  const [isExpanded, setIsExpanded] = useState(false);
 
   const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
 
@@ -273,14 +274,14 @@ const GoogleMapComponent: React.FC<GoogleMapComponentProps> = ({
         map: mapInstance,
         title: charger.displayName,
         icon: {
-          url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
+          url: `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(`
             <svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
               <circle cx="18" cy="18" r="16" fill="${statusColor}" stroke="#FFFFFF" stroke-width="2"/>
               <path d="M12 10h12v8l-3 3v6h-6v-6l-3-3V10z" fill="#FFFFFF"/>
               <circle cx="28" cy="8" r="6" fill="#10B981" stroke="#FFFFFF" stroke-width="2"/>
               <text x="28" y="12" text-anchor="middle" font-size="8" fill="#FFFFFF" font-weight="bold">E</text>
             </svg>
-          `),
+          `)}`,
           scaledSize: new google.maps.Size(36, 36),
         },
       });
@@ -597,6 +598,10 @@ const GoogleMapComponent: React.FC<GoogleMapComponentProps> = ({
     }
   };
 
+  const toggleMapSize = () => {
+    setIsExpanded(!isExpanded);
+  };
+
   // Show loading state while getting location
   if (locationLoading) {
     return (
@@ -633,11 +638,19 @@ const GoogleMapComponent: React.FC<GoogleMapComponentProps> = ({
   }
 
   return (
-    <div className="relative h-full">
-      <div ref={mapRef} className="w-full h-full rounded-lg" />
+    <div className={`relative ${isExpanded ? 'fixed inset-0 z-50 p-4 bg-black bg-opacity-75' : 'h-full'}`}>
+      <div ref={mapRef} className={`w-full ${isExpanded ? 'h-full' : 'h-full'} rounded-lg`} />
       
       {/* Map Controls */}
       <div className="absolute top-4 right-4 space-y-2">
+        <button
+          onClick={toggleMapSize}
+          className="flex items-center space-x-2 bg-white shadow-lg rounded-lg px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+        >
+          {isExpanded ? <Minimize className="h-4 w-4" /> : <Maximize className="h-4 w-4" />}
+          <span>{isExpanded ? 'Exit Fullscreen' : 'Expand Map'}</span>
+        </button>
+
         {selectedSpace && userLocation && (
           <button
             onClick={() => calculateRoute(selectedSpace)}
@@ -770,8 +783,33 @@ const GoogleMapComponent: React.FC<GoogleMapComponentProps> = ({
           </div>
         </div>
       )}
+
+      {/* Close button for expanded map */}
+      {isExpanded && (
+        <button
+          onClick={toggleMapSize}
+          className="absolute top-4 left-1/2 transform -translate-x-1/2 bg-white shadow-lg rounded-lg px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+        >
+          Close Fullscreen Map
+        </button>
+      )}
     </div>
   );
+};
+
+// Global function for selecting a charger (called from info windows)
+declare global {
+  interface Window {
+    selectCharger: (chargerId: string) => void;
+  }
+}
+
+window.selectCharger = (chargerId: string) => {
+  // This will be implemented by the parent component
+  console.log('Selected charger:', chargerId);
+  // Dispatch a custom event that can be listened to
+  const event = new CustomEvent('chargerSelected', { detail: { chargerId } });
+  window.dispatchEvent(event);
 };
 
 export default GoogleMapComponent;

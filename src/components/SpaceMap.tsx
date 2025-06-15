@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { MapPin, Navigation, Filter, Search, Car, Truck, Bike, GraduationCap, Trash2, Package, Loader2 } from 'lucide-react';
+import { MapPin, Navigation, Filter, Search, Car, Truck, Bike, GraduationCap, Trash2, Package, Loader2, Maximize, Minimize } from 'lucide-react';
 import { CurbsideSpace } from '../types';
 import SpaceCard from './SpaceCard';
 import GoogleMapComponent from './maps/GoogleMapComponent';
@@ -17,6 +17,7 @@ const SpaceMap: React.FC<SpaceMapProps> = ({ spaces, onSpaceSelect }) => {
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [currentCity, setCurrentCity] = useState<string>('');
   const [locationLoading, setLocationLoading] = useState(true);
+  const [isMapExpanded, setIsMapExpanded] = useState(false);
 
   useEffect(() => {
     getCurrentLocation();
@@ -115,6 +116,10 @@ const SpaceMap: React.FC<SpaceMapProps> = ({ spaces, onSpaceSelect }) => {
     onSpaceSelect(space);
   };
 
+  const toggleMapExpand = () => {
+    setIsMapExpanded(!isMapExpanded);
+  };
+
   if (locationLoading) {
     return (
       <div className="space-y-6">
@@ -134,7 +139,7 @@ const SpaceMap: React.FC<SpaceMapProps> = ({ spaces, onSpaceSelect }) => {
   }
 
   return (
-    <div className="space-y-6">
+    <div className={`space-y-6 ${isMapExpanded ? 'fixed inset-0 z-50 bg-black bg-opacity-90 p-6 overflow-auto' : ''}`}>
       <div className="flex items-center justify-between">
         <div className="flex items-center space-x-3">
           <h2 className="text-2xl font-bold text-gray-900">Urban Space Management Map</h2>
@@ -174,52 +179,61 @@ const SpaceMap: React.FC<SpaceMapProps> = ({ spaces, onSpaceSelect }) => {
               <option key={option.value} value={option.value}>{option.label}</option>
             ))}
           </select>
+          <button
+            onClick={toggleMapExpand}
+            className="flex items-center space-x-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+          >
+            {isMapExpanded ? <Minimize className="h-4 w-4" /> : <Maximize className="h-4 w-4" />}
+            <span>{isMapExpanded ? 'Exit Fullscreen' : 'Expand Map'}</span>
+          </button>
         </div>
       </div>
 
-      {/* Quick Stats */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-gray-600">Total Spaces</p>
-              <p className="text-2xl font-bold text-gray-900">{stats.total}</p>
+      {/* Quick Stats - Hide in expanded mode */}
+      {!isMapExpanded && (
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium text-gray-600">Total Spaces</p>
+                <p className="text-2xl font-bold text-gray-900">{stats.total}</p>
+              </div>
+              <MapPin className="h-8 w-8 text-gray-400" />
             </div>
-            <MapPin className="h-8 w-8 text-gray-400" />
+          </div>
+          <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium text-gray-600">Available</p>
+                <p className="text-2xl font-bold text-green-600">{stats.available}</p>
+              </div>
+              <div className="w-3 h-3 bg-green-500 rounded-full"></div>
+            </div>
+          </div>
+          <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium text-gray-600">Occupied</p>
+                <p className="text-2xl font-bold text-red-600">{stats.occupied}</p>
+              </div>
+              <div className="w-3 h-3 bg-red-500 rounded-full"></div>
+            </div>
+          </div>
+          <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-medium text-gray-600">Scheduled</p>
+                <p className="text-2xl font-bold text-blue-600">{stats.scheduled}</p>
+              </div>
+              <div className="w-3 h-3 bg-blue-500 rounded-full"></div>
+            </div>
           </div>
         </div>
-        <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-gray-600">Available</p>
-              <p className="text-2xl font-bold text-green-600">{stats.available}</p>
-            </div>
-            <div className="w-3 h-3 bg-green-500 rounded-full"></div>
-          </div>
-        </div>
-        <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-gray-600">Occupied</p>
-              <p className="text-2xl font-bold text-red-600">{stats.occupied}</p>
-            </div>
-            <div className="w-3 h-3 bg-red-500 rounded-full"></div>
-          </div>
-        </div>
-        <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
-          <div className="flex items-center justify-between">
-            <div>
-              <p className="text-sm font-medium text-gray-600">Scheduled</p>
-              <p className="text-2xl font-bold text-blue-600">{stats.scheduled}</p>
-            </div>
-            <div className="w-3 h-3 bg-blue-500 rounded-full"></div>
-          </div>
-        </div>
-      </div>
+      )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className={`grid grid-cols-1 ${isMapExpanded ? '' : 'lg:grid-cols-3'} gap-6`}>
         {/* Map Area */}
-        <div className="lg:col-span-2 bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+        <div className={`${isMapExpanded ? '' : 'lg:col-span-2'} bg-white rounded-xl shadow-sm border border-gray-200 p-6`}>
           <div className="flex items-center justify-between mb-4">
             <h3 className="text-lg font-semibold text-gray-900">Live Map View</h3>
             <button className="flex items-center space-x-2 px-3 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors">
@@ -228,7 +242,7 @@ const SpaceMap: React.FC<SpaceMapProps> = ({ spaces, onSpaceSelect }) => {
             </button>
           </div>
           
-          <div className="h-96">
+          <div className={isMapExpanded ? 'h-[calc(100vh-200px)]' : 'h-96'}>
             <GoogleMapComponent
               spaces={filteredSpaces}
               onSpaceSelect={handleSpaceSelect}
@@ -239,27 +253,41 @@ const SpaceMap: React.FC<SpaceMapProps> = ({ spaces, onSpaceSelect }) => {
           </div>
         </div>
 
-        {/* Space Details */}
-        <div className="space-y-4">
-          <h3 className="text-lg font-semibold text-gray-900">Space Details</h3>
-          {selectedSpace ? (
-            <SpaceCard space={selectedSpace} />
-          ) : (
-            <div className="bg-gray-50 rounded-lg p-8 text-center">
-              <MapPin className="h-12 w-12 text-gray-400 mx-auto mb-4" />
-              <p className="text-gray-500 mb-2">Select a space on the map to view details</p>
-              <p className="text-sm text-gray-400">
-                {filteredSpaces.length} spaces match your current filters
-              </p>
-              {currentCity && (
-                <p className="text-sm text-blue-600 mt-2">
-                  Showing spaces near {currentCity}
+        {/* Space Details - Hide in expanded mode if no space is selected */}
+        {(!isMapExpanded || (isMapExpanded && selectedSpace)) && (
+          <div className="space-y-4">
+            <h3 className="text-lg font-semibold text-gray-900">Space Details</h3>
+            {selectedSpace ? (
+              <SpaceCard space={selectedSpace} />
+            ) : (
+              <div className="bg-gray-50 rounded-lg p-8 text-center">
+                <MapPin className="h-12 w-12 text-gray-400 mx-auto mb-4" />
+                <p className="text-gray-500 mb-2">Select a space on the map to view details</p>
+                <p className="text-sm text-gray-400">
+                  {filteredSpaces.length} spaces match your current filters
                 </p>
-              )}
-            </div>
-          )}
-        </div>
+                {currentCity && (
+                  <p className="text-sm text-blue-600 mt-2">
+                    Showing spaces near {currentCity}
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+        )}
       </div>
+
+      {/* Close button for expanded mode */}
+      {isMapExpanded && (
+        <div className="fixed bottom-6 left-1/2 transform -translate-x-1/2">
+          <button
+            onClick={toggleMapExpand}
+            className="px-6 py-3 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors shadow-lg"
+          >
+            Exit Fullscreen
+          </button>
+        </div>
+      )}
     </div>
   );
 };

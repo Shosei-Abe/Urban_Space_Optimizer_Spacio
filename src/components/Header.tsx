@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { MapPin, Bell, User, Settings, Crown, LogOut, ChevronDown, MessageSquare, HelpCircle, Globe, UserPlus, Users as UsersIcon } from 'lucide-react';
+import { MapPin, Bell, User, Settings, Crown, LogOut, ChevronDown, MessageSquare, HelpCircle, Globe, UserPlus, Users as UsersIcon, Moon, Sun } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { getUserSubscription } from '../lib/stripe';
 import { getProductByPriceId, formatPrice } from '../stripe-config';
@@ -8,9 +8,11 @@ interface HeaderProps {
   onSubscriptionClick: () => void;
   onLogout: () => void;
   onHomeClick: () => void;
+  darkMode: boolean;
+  onDarkModeChange: (darkMode: boolean) => void;
 }
 
-const Header: React.FC<HeaderProps> = ({ onSubscriptionClick, onLogout, onHomeClick }) => {
+const Header: React.FC<HeaderProps> = ({ onSubscriptionClick, onLogout, onHomeClick, darkMode, onDarkModeChange }) => {
   const [user, setUser] = useState<any>(null);
   const [subscription, setSubscription] = useState<any>(null);
   const [currentProduct, setCurrentProduct] = useState<any>(null);
@@ -91,7 +93,7 @@ const Header: React.FC<HeaderProps> = ({ onSubscriptionClick, onLogout, onHomeCl
           }
         },
         () => {
-          setUserCity('New York'); // Default fallback
+          setUserCity('New York (Default)');
         }
       );
     }
@@ -175,18 +177,18 @@ const Header: React.FC<HeaderProps> = ({ onSubscriptionClick, onLogout, onHomeCl
 
   return (
     <>
-      <header className="bg-white shadow-sm border-b border-gray-200 px-6 py-4 relative">
+      <header className={`${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'} shadow-sm border-b px-6 py-4 relative`}>
         <div className="flex items-center justify-between">
           <div className="flex items-center space-x-3">
             <button 
               onClick={onHomeClick}
-              className="flex items-center space-x-2 hover:bg-gray-50 rounded-lg p-2 transition-colors"
+              className={`flex items-center space-x-2 ${darkMode ? 'hover:bg-gray-700' : 'hover:bg-gray-50'} rounded-lg p-2 transition-colors`}
             >
               <MapPin className="h-8 w-8 text-blue-600" />
-              <h1 className="text-2xl font-bold text-gray-900">SmartCurb</h1>
+              <h1 className={`text-2xl font-bold ${darkMode ? 'text-white' : 'text-gray-900'}`}>SmartCurb</h1>
             </button>
             <div className="flex items-center space-x-2">
-              <span className="text-sm text-gray-500 bg-gray-100 px-2 py-1 rounded-full">
+              <span className={`text-sm ${darkMode ? 'text-gray-300 bg-gray-700' : 'text-gray-500 bg-gray-100'} px-2 py-1 rounded-full`}>
                 Urban Space Management Platform
               </span>
               <div className="flex items-center space-x-1 bg-blue-50 px-2 py-1 rounded-full">
@@ -216,36 +218,49 @@ const Header: React.FC<HeaderProps> = ({ onSubscriptionClick, onLogout, onHomeCl
               </span>
             </button>
             
+            {/* Dark Mode Toggle */}
+            <button
+              onClick={() => onDarkModeChange(!darkMode)}
+              className={`p-2 rounded-lg transition-colors ${
+                darkMode 
+                  ? 'text-yellow-400 hover:bg-gray-700' 
+                  : 'text-gray-600 hover:bg-gray-100'
+              }`}
+              title={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
+            >
+              {darkMode ? <Sun className="h-5 w-5" /> : <Moon className="h-5 w-5" />}
+            </button>
+            
             {/* Notifications */}
             <div className="relative">
               <button 
                 onClick={() => setShowNotifications(!showNotifications)}
-                className="relative p-2 text-gray-400 hover:text-gray-600 transition-colors"
+                className={`relative p-2 ${darkMode ? 'text-gray-400 hover:text-gray-300' : 'text-gray-400 hover:text-gray-600'} transition-colors`}
               >
                 <Bell className="h-5 w-5" />
                 <span className="absolute -top-1 -right-1 h-3 w-3 bg-red-500 rounded-full"></span>
               </button>
 
               {showNotifications && (
-                <div className="absolute right-0 mt-2 w-80 bg-white rounded-lg shadow-lg border border-gray-200 z-50">
-                  <div className="p-4 border-b border-gray-200">
-                    <h3 className="text-lg font-semibold text-gray-900">Notifications</h3>
+                <div className={`absolute right-0 mt-2 w-80 ${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'} rounded-lg shadow-lg border z-50`}>
+                  <div className={`p-4 border-b ${darkMode ? 'border-gray-700' : 'border-gray-200'}`}>
+                    <h3 className={`text-lg font-semibold ${darkMode ? 'text-white' : 'text-gray-900'}`}>Notifications</h3>
                   </div>
                   <div className="max-h-96 overflow-y-auto">
                     {notifications.map((notification) => (
-                      <div key={notification.id} className={`p-4 border-b border-gray-100 hover:bg-gray-50 ${notification.unread ? 'bg-blue-50' : ''}`}>
+                      <div key={notification.id} className={`p-4 border-b ${darkMode ? 'border-gray-700 hover:bg-gray-700' : 'border-gray-100 hover:bg-gray-50'} ${notification.unread ? (darkMode ? 'bg-gray-700' : 'bg-blue-50') : ''}`}>
                         <div className="flex items-start space-x-3">
-                          <div className={`w-2 h-2 rounded-full mt-2 ${notification.unread ? 'bg-blue-500' : 'bg-gray-300'}`}></div>
+                          <div className={`w-2 h-2 rounded-full mt-2 ${notification.unread ? 'bg-blue-500' : (darkMode ? 'bg-gray-600' : 'bg-gray-300')}`}></div>
                           <div className="flex-1">
-                            <h4 className="text-sm font-medium text-gray-900">{notification.title}</h4>
-                            <p className="text-sm text-gray-600 mt-1">{notification.message}</p>
-                            <p className="text-xs text-gray-500 mt-2">{notification.time}</p>
+                            <h4 className={`text-sm font-medium ${darkMode ? 'text-white' : 'text-gray-900'}`}>{notification.title}</h4>
+                            <p className={`text-sm ${darkMode ? 'text-gray-300' : 'text-gray-600'} mt-1`}>{notification.message}</p>
+                            <p className={`text-xs ${darkMode ? 'text-gray-400' : 'text-gray-500'} mt-2`}>{notification.time}</p>
                           </div>
                         </div>
                       </div>
                     ))}
                   </div>
-                  <div className="p-4 border-t border-gray-200">
+                  <div className={`p-4 border-t ${darkMode ? 'border-gray-700' : 'border-gray-200'}`}>
                     <button className="text-sm text-blue-600 hover:text-blue-700 font-medium">
                       View all notifications
                     </button>
@@ -258,40 +273,45 @@ const Header: React.FC<HeaderProps> = ({ onSubscriptionClick, onLogout, onHomeCl
             <div className="relative">
               <button 
                 onClick={() => setShowSettings(!showSettings)}
-                className="p-2 text-gray-400 hover:text-gray-600 transition-colors"
+                className={`p-2 ${darkMode ? 'text-gray-400 hover:text-gray-300' : 'text-gray-400 hover:text-gray-600'} transition-colors`}
               >
                 <Settings className="h-5 w-5" />
               </button>
 
               {showSettings && (
-                <div className="absolute right-0 mt-2 w-64 bg-white rounded-lg shadow-lg border border-gray-200 z-50">
-                  <div className="p-4 border-b border-gray-200">
-                    <h3 className="text-lg font-semibold text-gray-900">Quick Settings</h3>
+                <div className={`absolute right-0 mt-2 w-64 ${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'} rounded-lg shadow-lg border z-50`}>
+                  <div className={`p-4 border-b ${darkMode ? 'border-gray-700' : 'border-gray-200'}`}>
+                    <h3 className={`text-lg font-semibold ${darkMode ? 'text-white' : 'text-gray-900'}`}>Quick Settings</h3>
                   </div>
                   <div className="p-4 space-y-3">
                     <div className="flex items-center justify-between">
-                      <span className="text-sm text-gray-700">Notifications</span>
+                      <span className={`text-sm ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>Notifications</span>
                       <label className="relative inline-flex items-center cursor-pointer">
                         <input type="checkbox" defaultChecked className="sr-only peer" />
                         <div className="w-9 h-5 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600"></div>
                       </label>
                     </div>
                     <div className="flex items-center justify-between">
-                      <span className="text-sm text-gray-700">Auto-refresh</span>
+                      <span className={`text-sm ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>Auto-refresh</span>
                       <label className="relative inline-flex items-center cursor-pointer">
                         <input type="checkbox" defaultChecked className="sr-only peer" />
                         <div className="w-9 h-5 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600"></div>
                       </label>
                     </div>
                     <div className="flex items-center justify-between">
-                      <span className="text-sm text-gray-700">Dark mode</span>
+                      <span className={`text-sm ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>Dark mode</span>
                       <label className="relative inline-flex items-center cursor-pointer">
-                        <input type="checkbox" className="sr-only peer" />
+                        <input 
+                          type="checkbox" 
+                          checked={darkMode}
+                          onChange={(e) => onDarkModeChange(e.target.checked)}
+                          className="sr-only peer" 
+                        />
                         <div className="w-9 h-5 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600"></div>
                       </label>
                     </div>
                   </div>
-                  <div className="p-4 border-t border-gray-200">
+                  <div className={`p-4 border-t ${darkMode ? 'border-gray-700' : 'border-gray-200'}`}>
                     <button className="text-sm text-blue-600 hover:text-blue-700 font-medium">
                       Advanced Settings
                     </button>
@@ -304,25 +324,25 @@ const Header: React.FC<HeaderProps> = ({ onSubscriptionClick, onLogout, onHomeCl
             <div className="relative">
               <button 
                 onClick={() => setShowUserMenu(!showUserMenu)}
-                className="flex items-center space-x-2 bg-gray-100 rounded-full px-3 py-2 hover:bg-gray-200 transition-colors"
+                className={`flex items-center space-x-2 ${darkMode ? 'bg-gray-700 hover:bg-gray-600' : 'bg-gray-100 hover:bg-gray-200'} rounded-full px-3 py-2 transition-colors`}
               >
-                <User className="h-4 w-4 text-gray-600" />
-                <span className="text-sm font-medium text-gray-700">
+                <User className={`h-4 w-4 ${darkMode ? 'text-gray-300' : 'text-gray-600'}`} />
+                <span className={`text-sm font-medium ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
                   {user?.email?.split('@')[0] || 'User'}
                 </span>
-                <ChevronDown className="h-4 w-4 text-gray-600" />
+                <ChevronDown className={`h-4 w-4 ${darkMode ? 'text-gray-300' : 'text-gray-600'}`} />
               </button>
 
               {showUserMenu && (
-                <div className="absolute right-0 mt-2 w-64 bg-white rounded-lg shadow-lg border border-gray-200 z-50">
-                  <div className="p-4 border-b border-gray-200">
+                <div className={`absolute right-0 mt-2 w-64 ${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'} rounded-lg shadow-lg border z-50`}>
+                  <div className={`p-4 border-b ${darkMode ? 'border-gray-700' : 'border-gray-200'}`}>
                     <div className="flex items-center space-x-3">
                       <div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center">
                         <User className="h-5 w-5 text-blue-600" />
                       </div>
                       <div>
-                        <p className="text-sm font-medium text-gray-900">{user?.email?.split('@')[0] || 'User'}</p>
-                        <p className="text-xs text-gray-500">{user?.email}</p>
+                        <p className={`text-sm font-medium ${darkMode ? 'text-white' : 'text-gray-900'}`}>{user?.email?.split('@')[0] || 'User'}</p>
+                        <p className={`text-xs ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>{user?.email}</p>
                         <p className="text-xs text-blue-600">{subscriptionDisplay.text} Plan</p>
                       </div>
                     </div>
@@ -331,7 +351,7 @@ const Header: React.FC<HeaderProps> = ({ onSubscriptionClick, onLogout, onHomeCl
                   <div className="p-2">
                     <button 
                       onClick={handleSwitchAccount}
-                      className="w-full text-left px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 rounded-md flex items-center space-x-2"
+                      className={`w-full text-left px-3 py-2 text-sm ${darkMode ? 'text-gray-300 hover:bg-gray-700' : 'text-gray-700 hover:bg-gray-100'} rounded-md flex items-center space-x-2`}
                     >
                       <UsersIcon className="h-4 w-4" />
                       <span>Switch Account</span>
@@ -341,31 +361,31 @@ const Header: React.FC<HeaderProps> = ({ onSubscriptionClick, onLogout, onHomeCl
                         setShowFeedbackForm(true);
                         setShowUserMenu(false);
                       }}
-                      className="w-full text-left px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 rounded-md flex items-center space-x-2"
+                      className={`w-full text-left px-3 py-2 text-sm ${darkMode ? 'text-gray-300 hover:bg-gray-700' : 'text-gray-700 hover:bg-gray-100'} rounded-md flex items-center space-x-2`}
                     >
                       <MessageSquare className="h-4 w-4" />
                       <span>Send Feedback</span>
                     </button>
                     <button 
                       onClick={handleHelpSupport}
-                      className="w-full text-left px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 rounded-md flex items-center space-x-2"
+                      className={`w-full text-left px-3 py-2 text-sm ${darkMode ? 'text-gray-300 hover:bg-gray-700' : 'text-gray-700 hover:bg-gray-100'} rounded-md flex items-center space-x-2`}
                     >
                       <HelpCircle className="h-4 w-4" />
                       <span>Help & Support</span>
                     </button>
                     <button 
                       onClick={handleAccountSettings}
-                      className="w-full text-left px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 rounded-md flex items-center space-x-2"
+                      className={`w-full text-left px-3 py-2 text-sm ${darkMode ? 'text-gray-300 hover:bg-gray-700' : 'text-gray-700 hover:bg-gray-100'} rounded-md flex items-center space-x-2`}
                     >
                       <Settings className="h-4 w-4" />
                       <span>Account Settings</span>
                     </button>
                   </div>
                   
-                  <div className="p-2 border-t border-gray-200">
+                  <div className={`p-2 border-t ${darkMode ? 'border-gray-700' : 'border-gray-200'}`}>
                     <button
                       onClick={handleLogout}
-                      className="w-full text-left px-3 py-2 text-sm text-red-600 hover:bg-red-50 rounded-md flex items-center space-x-2"
+                      className={`w-full text-left px-3 py-2 text-sm text-red-600 ${darkMode ? 'hover:bg-gray-700' : 'hover:bg-red-50'} rounded-md flex items-center space-x-2`}
                     >
                       <LogOut className="h-4 w-4" />
                       <span>Sign Out</span>
@@ -378,19 +398,19 @@ const Header: React.FC<HeaderProps> = ({ onSubscriptionClick, onLogout, onHomeCl
         </div>
 
         {/* City Services Banner */}
-        <div className="mt-3 p-2 bg-blue-50 rounded-lg">
+        <div className={`mt-3 p-2 ${darkMode ? 'bg-gray-700' : 'bg-blue-50'} rounded-lg`}>
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-2">
-              <Globe className="h-4 w-4 text-blue-600" />
-              <span className="text-sm font-medium text-blue-900">{userCity} Services:</span>
+              <Globe className={`h-4 w-4 ${darkMode ? 'text-blue-400' : 'text-blue-600'}`} />
+              <span className={`text-sm font-medium ${darkMode ? 'text-blue-300' : 'text-blue-900'}`}>{userCity} Services:</span>
             </div>
             <div className="flex flex-wrap gap-1">
               {cityServices[userCity as keyof typeof cityServices]?.slice(0, 3).map((service, index) => (
-                <span key={index} className="px-2 py-1 bg-blue-100 text-blue-700 rounded text-xs">
+                <span key={index} className={`px-2 py-1 ${darkMode ? 'bg-gray-600 text-gray-200' : 'bg-blue-100 text-blue-700'} rounded text-xs`}>
                   {service}
                 </span>
               ))}
-              <span className="px-2 py-1 bg-blue-100 text-blue-700 rounded text-xs">
+              <span className={`px-2 py-1 ${darkMode ? 'bg-gray-600 text-gray-200' : 'bg-blue-100 text-blue-700'} rounded text-xs`}>
                 +{(cityServices[userCity as keyof typeof cityServices]?.length || 0) - 3} more
               </span>
             </div>
@@ -401,42 +421,42 @@ const Header: React.FC<HeaderProps> = ({ onSubscriptionClick, onLogout, onHomeCl
       {/* Switch Account Modal */}
       {showSwitchAccount && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg shadow-xl max-w-md w-full mx-4">
+          <div className={`${darkMode ? 'bg-gray-800' : 'bg-white'} rounded-lg shadow-xl max-w-md w-full mx-4`}>
             <div className="p-6">
               <div className="flex items-center justify-between mb-4">
-                <h3 className="text-lg font-semibold text-gray-900">Switch Account</h3>
+                <h3 className={`text-lg font-semibold ${darkMode ? 'text-white' : 'text-gray-900'}`}>Switch Account</h3>
                 <button 
                   onClick={() => setShowSwitchAccount(false)}
-                  className="text-gray-400 hover:text-gray-600"
+                  className={`${darkMode ? 'text-gray-400 hover:text-gray-300' : 'text-gray-400 hover:text-gray-600'}`}
                 >
                   ×
                 </button>
               </div>
               
               <div className="space-y-4">
-                <div className="p-4 border border-blue-200 bg-blue-50 rounded-lg">
+                <div className={`p-4 border ${darkMode ? 'border-blue-600 bg-gray-700' : 'border-blue-200 bg-blue-50'} rounded-lg`}>
                   <div className="flex items-center space-x-3">
                     <div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center">
                       <User className="h-5 w-5 text-blue-600" />
                     </div>
                     <div>
-                      <p className="font-medium text-blue-900">{user?.email?.split('@')[0] || 'Current User'}</p>
-                      <p className="text-sm text-blue-700">{user?.email}</p>
-                      <span className="text-xs bg-blue-200 text-blue-800 px-2 py-1 rounded">Current</span>
+                      <p className={`font-medium ${darkMode ? 'text-blue-300' : 'text-blue-900'}`}>{user?.email?.split('@')[0] || 'Current User'}</p>
+                      <p className={`text-sm ${darkMode ? 'text-blue-400' : 'text-blue-700'}`}>{user?.email}</p>
+                      <span className={`text-xs ${darkMode ? 'bg-blue-700 text-blue-200' : 'bg-blue-200 text-blue-800'} px-2 py-1 rounded`}>Current</span>
                     </div>
                   </div>
                 </div>
                 
-                <button className="w-full p-4 border-2 border-dashed border-gray-300 rounded-lg hover:border-gray-400 transition-colors flex items-center justify-center space-x-2">
-                  <UserPlus className="h-5 w-5 text-gray-500" />
-                  <span className="text-gray-600">Add Another Account</span>
+                <button className={`w-full p-4 border-2 border-dashed ${darkMode ? 'border-gray-600 hover:border-gray-500' : 'border-gray-300 hover:border-gray-400'} rounded-lg transition-colors flex items-center justify-center space-x-2`}>
+                  <UserPlus className={`h-5 w-5 ${darkMode ? 'text-gray-400' : 'text-gray-500'}`} />
+                  <span className={darkMode ? 'text-gray-300' : 'text-gray-600'}>Add Another Account</span>
                 </button>
               </div>
               
-              <div className="flex space-x-3 pt-4 mt-4 border-t border-gray-200">
+              <div className={`flex space-x-3 pt-4 mt-4 border-t ${darkMode ? 'border-gray-700' : 'border-gray-200'}`}>
                 <button
                   onClick={() => setShowSwitchAccount(false)}
-                  className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
+                  className={`flex-1 px-4 py-2 border ${darkMode ? 'border-gray-600 text-gray-300 hover:bg-gray-700' : 'border-gray-300 text-gray-700 hover:bg-gray-50'} rounded-lg transition-colors`}
                 >
                   Cancel
                 </button>
@@ -458,13 +478,13 @@ const Header: React.FC<HeaderProps> = ({ onSubscriptionClick, onLogout, onHomeCl
       {/* Feedback Form Modal */}
       {showFeedbackForm && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg shadow-xl max-w-md w-full mx-4">
+          <div className={`${darkMode ? 'bg-gray-800' : 'bg-white'} rounded-lg shadow-xl max-w-md w-full mx-4`}>
             <div className="p-6">
               <div className="flex items-center justify-between mb-4">
-                <h3 className="text-lg font-semibold text-gray-900">Send Feedback</h3>
+                <h3 className={`text-lg font-semibold ${darkMode ? 'text-white' : 'text-gray-900'}`}>Send Feedback</h3>
                 <button 
                   onClick={() => setShowFeedbackForm(false)}
-                  className="text-gray-400 hover:text-gray-600"
+                  className={`${darkMode ? 'text-gray-400 hover:text-gray-300' : 'text-gray-400 hover:text-gray-600'}`}
                 >
                   ×
                 </button>
@@ -476,10 +496,10 @@ const Header: React.FC<HeaderProps> = ({ onSubscriptionClick, onLogout, onHomeCl
                 setShowFeedbackForm(false);
               }}>
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                  <label className={`block text-sm font-medium ${darkMode ? 'text-gray-300' : 'text-gray-700'} mb-2`}>
                     Feedback Type
                   </label>
-                  <select className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                  <select className={`w-full px-3 py-2 border ${darkMode ? 'border-gray-600 bg-gray-700 text-white' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent`}>
                     <option>General Feedback</option>
                     <option>Bug Report</option>
                     <option>Feature Request</option>
@@ -489,24 +509,24 @@ const Header: React.FC<HeaderProps> = ({ onSubscriptionClick, onLogout, onHomeCl
                 </div>
                 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                  <label className={`block text-sm font-medium ${darkMode ? 'text-gray-300' : 'text-gray-700'} mb-2`}>
                     Subject
                   </label>
                   <input 
                     type="text" 
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    className={`w-full px-3 py-2 border ${darkMode ? 'border-gray-600 bg-gray-700 text-white' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent`}
                     placeholder="Brief description of your feedback"
                     required
                   />
                 </div>
                 
                 <div>
-                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                  <label className={`block text-sm font-medium ${darkMode ? 'text-gray-300' : 'text-gray-700'} mb-2`}>
                     Message
                   </label>
                   <textarea 
                     rows={4}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    className={`w-full px-3 py-2 border ${darkMode ? 'border-gray-600 bg-gray-700 text-white' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent`}
                     placeholder="Please provide detailed feedback to help us improve our service..."
                     required
                   ></textarea>
@@ -514,7 +534,7 @@ const Header: React.FC<HeaderProps> = ({ onSubscriptionClick, onLogout, onHomeCl
                 
                 <div className="flex items-center space-x-2">
                   <input type="checkbox" id="anonymous" className="rounded" />
-                  <label htmlFor="anonymous" className="text-sm text-gray-700">
+                  <label htmlFor="anonymous" className={`text-sm ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
                     Submit anonymously
                   </label>
                 </div>
@@ -523,7 +543,7 @@ const Header: React.FC<HeaderProps> = ({ onSubscriptionClick, onLogout, onHomeCl
                   <button
                     type="button"
                     onClick={() => setShowFeedbackForm(false)}
-                    className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
+                    className={`flex-1 px-4 py-2 border ${darkMode ? 'border-gray-600 text-gray-300 hover:bg-gray-700' : 'border-gray-300 text-gray-700 hover:bg-gray-50'} rounded-lg transition-colors`}
                   >
                     Cancel
                   </button>

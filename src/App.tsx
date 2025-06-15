@@ -27,6 +27,7 @@ function App() {
   const [activeTab, setActiveTab] = useState('dashboard');
   const [selectedSpace, setSelectedSpace] = useState<CurbsideSpace | null>(null);
   const [currentView, setCurrentView] = useState<'hero' | 'main' | 'subscription' | 'success'>('hero');
+  const [darkMode, setDarkMode] = useState(false);
 
   useEffect(() => {
     // Check initial auth state
@@ -48,8 +49,24 @@ function App() {
       }
     });
 
+    // Load dark mode preference
+    const savedDarkMode = localStorage.getItem('darkMode');
+    if (savedDarkMode) {
+      setDarkMode(JSON.parse(savedDarkMode));
+    }
+
     return () => subscription.unsubscribe();
   }, []);
+
+  useEffect(() => {
+    // Apply dark mode to document
+    if (darkMode) {
+      document.documentElement.classList.add('dark');
+    } else {
+      document.documentElement.classList.remove('dark');
+    }
+    localStorage.setItem('darkMode', JSON.stringify(darkMode));
+  }, [darkMode]);
 
   useEffect(() => {
     // Check for success URL parameter
@@ -126,7 +143,7 @@ function App() {
       case 'users':
         return <UsersTab />;
       case 'settings':
-        return <SettingsTab />;
+        return <SettingsTab darkMode={darkMode} onDarkModeChange={setDarkMode} />;
       default:
         return <Dashboard analytics={mockAnalytics} />;
     }
@@ -134,10 +151,10 @@ function App() {
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center">
+      <div className={`min-h-screen ${darkMode ? 'dark bg-gray-900' : 'bg-gray-50'} flex items-center justify-center`}>
         <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-          <p className="text-gray-600">Loading...</p>
+          <div className={`animate-spin rounded-full h-12 w-12 border-b-2 ${darkMode ? 'border-blue-400' : 'border-blue-600'} mx-auto mb-4`}></div>
+          <p className={darkMode ? 'text-gray-300' : 'text-gray-600'}>Loading...</p>
         </div>
       </div>
     );
@@ -160,13 +177,15 @@ function App() {
   }
 
   return (
-    <div className="min-h-screen bg-gray-50">
+    <div className={`min-h-screen ${darkMode ? 'dark bg-gray-900' : 'bg-gray-50'}`}>
       <Header 
         onSubscriptionClick={handleSubscriptionClick} 
         onLogout={handleLogout}
         onHomeClick={handleHomeClick}
+        darkMode={darkMode}
+        onDarkModeChange={setDarkMode}
       />
-      <Navigation activeTab={activeTab} onTabChange={setActiveTab} />
+      <Navigation activeTab={activeTab} onTabChange={setActiveTab} darkMode={darkMode} />
       <main className="max-w-7xl mx-auto py-8 px-6">
         {renderContent()}
       </main>

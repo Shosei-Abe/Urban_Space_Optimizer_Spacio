@@ -1,7 +1,12 @@
 import React, { useState } from 'react';
 import { Settings, Bell, Shield, MapPin, Clock, Users, Database, Palette, Globe, Key, Save, RefreshCw, CheckCircle } from 'lucide-react';
 
-const SettingsTab: React.FC = () => {
+interface SettingsTabProps {
+  darkMode: boolean;
+  onDarkModeChange: (darkMode: boolean) => void;
+}
+
+const SettingsTab: React.FC<SettingsTabProps> = ({ darkMode, onDarkModeChange }) => {
   const [activeSection, setActiveSection] = useState('general');
   const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
   const [settings, setSettings] = useState({
@@ -43,7 +48,7 @@ const SettingsTab: React.FC = () => {
       requirePayment: false,
     },
     appearance: {
-      theme: 'light',
+      theme: darkMode ? 'dark' : 'light',
       primaryColor: '#2563EB',
       compactMode: false,
       showAnimations: true,
@@ -67,6 +72,11 @@ const SettingsTab: React.FC = () => {
         [key]: value,
       },
     }));
+
+    // Handle special cases
+    if (section === 'appearance' && key === 'theme') {
+      onDarkModeChange(value === 'dark');
+    }
   };
 
   const handleSave = async () => {
@@ -77,6 +87,13 @@ const SettingsTab: React.FC = () => {
     
     // Save settings logic here
     console.log('Saving settings:', settings);
+    
+    // Apply theme changes
+    if (settings.appearance.theme === 'dark') {
+      onDarkModeChange(true);
+    } else if (settings.appearance.theme === 'light') {
+      onDarkModeChange(false);
+    }
     
     setSaveStatus('saved');
     
@@ -95,22 +112,22 @@ const SettingsTab: React.FC = () => {
   const renderGeneralSettings = () => (
     <div className="space-y-6">
       <div>
-        <label className="block text-sm font-medium text-gray-700 mb-2">Site Name</label>
+        <label className={`block text-sm font-medium ${darkMode ? 'text-gray-300' : 'text-gray-700'} mb-2`}>Site Name</label>
         <input
           type="text"
           value={settings.general.siteName}
           onChange={(e) => handleSettingChange('general', 'siteName', e.target.value)}
-          className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+          className={`w-full px-3 py-2 border ${darkMode ? 'border-gray-600 bg-gray-700 text-white' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent`}
         />
       </div>
       
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">Timezone</label>
+          <label className={`block text-sm font-medium ${darkMode ? 'text-gray-300' : 'text-gray-700'} mb-2`}>Timezone</label>
           <select
             value={settings.general.timezone}
             onChange={(e) => handleSettingChange('general', 'timezone', e.target.value)}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            className={`w-full px-3 py-2 border ${darkMode ? 'border-gray-600 bg-gray-700 text-white' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent`}
           >
             <option value="America/New_York">Eastern Time</option>
             <option value="America/Chicago">Central Time</option>
@@ -122,11 +139,11 @@ const SettingsTab: React.FC = () => {
         </div>
         
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">Language</label>
+          <label className={`block text-sm font-medium ${darkMode ? 'text-gray-300' : 'text-gray-700'} mb-2`}>Language</label>
           <select
             value={settings.general.language}
             onChange={(e) => handleSettingChange('general', 'language', e.target.value)}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            className={`w-full px-3 py-2 border ${darkMode ? 'border-gray-600 bg-gray-700 text-white' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent`}
           >
             <option value="en">English</option>
             <option value="es">Spanish</option>
@@ -137,11 +154,11 @@ const SettingsTab: React.FC = () => {
         </div>
         
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">Date Format</label>
+          <label className={`block text-sm font-medium ${darkMode ? 'text-gray-300' : 'text-gray-700'} mb-2`}>Date Format</label>
           <select
             value={settings.general.dateFormat}
             onChange={(e) => handleSettingChange('general', 'dateFormat', e.target.value)}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            className={`w-full px-3 py-2 border ${darkMode ? 'border-gray-600 bg-gray-700 text-white' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent`}
           >
             <option value="MM/DD/YYYY">MM/DD/YYYY</option>
             <option value="DD/MM/YYYY">DD/MM/YYYY</option>
@@ -150,11 +167,11 @@ const SettingsTab: React.FC = () => {
         </div>
         
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">Currency</label>
+          <label className={`block text-sm font-medium ${darkMode ? 'text-gray-300' : 'text-gray-700'} mb-2`}>Currency</label>
           <select
             value={settings.general.currency}
             onChange={(e) => handleSettingChange('general', 'currency', e.target.value)}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            className={`w-full px-3 py-2 border ${darkMode ? 'border-gray-600 bg-gray-700 text-white' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent`}
           >
             <option value="USD">USD ($)</option>
             <option value="EUR">EUR (€)</option>
@@ -172,10 +189,10 @@ const SettingsTab: React.FC = () => {
         {Object.entries(settings.notifications).map(([key, value]) => (
           <div key={key} className="flex items-center justify-between">
             <div>
-              <h4 className="text-sm font-medium text-gray-900">
+              <h4 className={`text-sm font-medium ${darkMode ? 'text-white' : 'text-gray-900'}`}>
                 {key.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase())}
               </h4>
-              <p className="text-sm text-gray-500">
+              <p className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>
                 {key === 'emailNotifications' && 'Receive notifications via email'}
                 {key === 'pushNotifications' && 'Browser push notifications'}
                 {key === 'smsNotifications' && 'SMS text message notifications'}
@@ -203,8 +220,8 @@ const SettingsTab: React.FC = () => {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h4 className="text-sm font-medium text-gray-900">Two-Factor Authentication</h4>
-          <p className="text-sm text-gray-500">Add an extra layer of security to your account</p>
+          <h4 className={`text-sm font-medium ${darkMode ? 'text-white' : 'text-gray-900'}`}>Two-Factor Authentication</h4>
+          <p className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>Add an extra layer of security to your account</p>
         </div>
         <label className="relative inline-flex items-center cursor-pointer">
           <input
@@ -219,43 +236,43 @@ const SettingsTab: React.FC = () => {
       
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">Session Timeout (minutes)</label>
+          <label className={`block text-sm font-medium ${darkMode ? 'text-gray-300' : 'text-gray-700'} mb-2`}>Session Timeout (minutes)</label>
           <input
             type="number"
             value={settings.security.sessionTimeout}
             onChange={(e) => handleSettingChange('security', 'sessionTimeout', parseInt(e.target.value))}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            className={`w-full px-3 py-2 border ${darkMode ? 'border-gray-600 bg-gray-700 text-white' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent`}
           />
         </div>
         
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">Password Expiry (days)</label>
+          <label className={`block text-sm font-medium ${darkMode ? 'text-gray-300' : 'text-gray-700'} mb-2`}>Password Expiry (days)</label>
           <input
             type="number"
             value={settings.security.passwordExpiry}
             onChange={(e) => handleSettingChange('security', 'passwordExpiry', parseInt(e.target.value))}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            className={`w-full px-3 py-2 border ${darkMode ? 'border-gray-600 bg-gray-700 text-white' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent`}
           />
         </div>
         
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">Max Login Attempts</label>
+          <label className={`block text-sm font-medium ${darkMode ? 'text-gray-300' : 'text-gray-700'} mb-2`}>Max Login Attempts</label>
           <input
             type="number"
             value={settings.security.loginAttempts}
             onChange={(e) => handleSettingChange('security', 'loginAttempts', parseInt(e.target.value))}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            className={`w-full px-3 py-2 border ${darkMode ? 'border-gray-600 bg-gray-700 text-white' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent`}
           />
         </div>
         
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">IP Whitelist</label>
+          <label className={`block text-sm font-medium ${darkMode ? 'text-gray-300' : 'text-gray-700'} mb-2`}>IP Whitelist</label>
           <input
             type="text"
             value={settings.security.ipWhitelist}
             onChange={(e) => handleSettingChange('security', 'ipWhitelist', e.target.value)}
             placeholder="192.168.1.1, 10.0.0.1"
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            className={`w-full px-3 py-2 border ${darkMode ? 'border-gray-600 bg-gray-700 text-white' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent`}
           />
         </div>
       </div>
@@ -266,7 +283,7 @@ const SettingsTab: React.FC = () => {
     <div className="space-y-6">
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">Default Zoom Level</label>
+          <label className={`block text-sm font-medium ${darkMode ? 'text-gray-300' : 'text-gray-700'} mb-2`}>Default Zoom Level</label>
           <input
             type="range"
             min="10"
@@ -275,7 +292,7 @@ const SettingsTab: React.FC = () => {
             onChange={(e) => handleSettingChange('maps', 'defaultZoom', parseInt(e.target.value))}
             className="w-full"
           />
-          <div className="flex justify-between text-sm text-gray-500 mt-1">
+          <div className={`flex justify-between text-sm ${darkMode ? 'text-gray-400' : 'text-gray-500'} mt-1`}>
             <span>City</span>
             <span>{settings.maps.defaultZoom}</span>
             <span>Street</span>
@@ -283,11 +300,11 @@ const SettingsTab: React.FC = () => {
         </div>
         
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">Map Style</label>
+          <label className={`block text-sm font-medium ${darkMode ? 'text-gray-300' : 'text-gray-700'} mb-2`}>Map Style</label>
           <select
             value={settings.maps.mapStyle}
             onChange={(e) => handleSettingChange('maps', 'mapStyle', e.target.value)}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            className={`w-full px-3 py-2 border ${darkMode ? 'border-gray-600 bg-gray-700 text-white' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent`}
           >
             <option value="standard">Standard</option>
             <option value="satellite">Satellite</option>
@@ -297,11 +314,11 @@ const SettingsTab: React.FC = () => {
         </div>
         
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">Auto Refresh (seconds)</label>
+          <label className={`block text-sm font-medium ${darkMode ? 'text-gray-300' : 'text-gray-700'} mb-2`}>Auto Refresh (seconds)</label>
           <select
             value={settings.maps.autoRefresh}
             onChange={(e) => handleSettingChange('maps', 'autoRefresh', parseInt(e.target.value))}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            className={`w-full px-3 py-2 border ${darkMode ? 'border-gray-600 bg-gray-700 text-white' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent`}
           >
             <option value={15}>15 seconds</option>
             <option value={30}>30 seconds</option>
@@ -320,8 +337,8 @@ const SettingsTab: React.FC = () => {
         ].map(({ key, label, desc }) => (
           <div key={key} className="flex items-center justify-between">
             <div>
-              <h4 className="text-sm font-medium text-gray-900">{label}</h4>
-              <p className="text-sm text-gray-500">{desc}</p>
+              <h4 className={`text-sm font-medium ${darkMode ? 'text-white' : 'text-gray-900'}`}>{label}</h4>
+              <p className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>{desc}</p>
             </div>
             <label className="relative inline-flex items-center cursor-pointer">
               <input
@@ -342,32 +359,32 @@ const SettingsTab: React.FC = () => {
     <div className="space-y-6">
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">Max Booking Duration (minutes)</label>
+          <label className={`block text-sm font-medium ${darkMode ? 'text-gray-300' : 'text-gray-700'} mb-2`}>Max Booking Duration (minutes)</label>
           <input
             type="number"
             value={settings.booking.maxBookingDuration}
             onChange={(e) => handleSettingChange('booking', 'maxBookingDuration', parseInt(e.target.value))}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            className={`w-full px-3 py-2 border ${darkMode ? 'border-gray-600 bg-gray-700 text-white' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent`}
           />
         </div>
         
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">Advance Booking (days)</label>
+          <label className={`block text-sm font-medium ${darkMode ? 'text-gray-300' : 'text-gray-700'} mb-2`}>Advance Booking (days)</label>
           <input
             type="number"
             value={settings.booking.advanceBookingDays}
             onChange={(e) => handleSettingChange('booking', 'advanceBookingDays', parseInt(e.target.value))}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            className={`w-full px-3 py-2 border ${darkMode ? 'border-gray-600 bg-gray-700 text-white' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent`}
           />
         </div>
         
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">Cancellation Window (minutes)</label>
+          <label className={`block text-sm font-medium ${darkMode ? 'text-gray-300' : 'text-gray-700'} mb-2`}>Cancellation Window (minutes)</label>
           <input
             type="number"
             value={settings.booking.cancellationWindow}
             onChange={(e) => handleSettingChange('booking', 'cancellationWindow', parseInt(e.target.value))}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            className={`w-full px-3 py-2 border ${darkMode ? 'border-gray-600 bg-gray-700 text-white' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent`}
           />
         </div>
       </div>
@@ -379,8 +396,8 @@ const SettingsTab: React.FC = () => {
         ].map(({ key, label, desc }) => (
           <div key={key} className="flex items-center justify-between">
             <div>
-              <h4 className="text-sm font-medium text-gray-900">{label}</h4>
-              <p className="text-sm text-gray-500">{desc}</p>
+              <h4 className={`text-sm font-medium ${darkMode ? 'text-white' : 'text-gray-900'}`}>{label}</h4>
+              <p className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>{desc}</p>
             </div>
             <label className="relative inline-flex items-center cursor-pointer">
               <input
@@ -401,11 +418,11 @@ const SettingsTab: React.FC = () => {
     <div className="space-y-6">
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">Theme</label>
+          <label className={`block text-sm font-medium ${darkMode ? 'text-gray-300' : 'text-gray-700'} mb-2`}>Theme</label>
           <select
             value={settings.appearance.theme}
             onChange={(e) => handleSettingChange('appearance', 'theme', e.target.value)}
-            className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            className={`w-full px-3 py-2 border ${darkMode ? 'border-gray-600 bg-gray-700 text-white' : 'border-gray-300'} rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent`}
           >
             <option value="light">Light</option>
             <option value="dark">Dark</option>
@@ -414,7 +431,7 @@ const SettingsTab: React.FC = () => {
         </div>
         
         <div>
-          <label className="block text-sm font-medium text-gray-700 mb-2">Primary Color</label>
+          <label className={`block text-sm font-medium ${darkMode ? 'text-gray-300' : 'text-gray-700'} mb-2`}>Primary Color</label>
           <input
             type="color"
             value={settings.appearance.primaryColor}
@@ -431,8 +448,8 @@ const SettingsTab: React.FC = () => {
         ].map(({ key, label, desc }) => (
           <div key={key} className="flex items-center justify-between">
             <div>
-              <h4 className="text-sm font-medium text-gray-900">{label}</h4>
-              <p className="text-sm text-gray-500">{desc}</p>
+              <h4 className={`text-sm font-medium ${darkMode ? 'text-white' : 'text-gray-900'}`}>{label}</h4>
+              <p className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>{desc}</p>
             </div>
             <label className="relative inline-flex items-center cursor-pointer">
               <input
@@ -465,17 +482,17 @@ const SettingsTab: React.FC = () => {
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div className="flex items-center space-x-3">
-          <Settings className="h-8 w-8 text-gray-600" />
+          <Settings className={`h-8 w-8 ${darkMode ? 'text-gray-400' : 'text-gray-600'}`} />
           <div>
-            <h2 className="text-2xl font-bold text-gray-900">Settings</h2>
-            <p className="text-gray-600">Configure your platform preferences</p>
+            <h2 className={`text-2xl font-bold ${darkMode ? 'text-white' : 'text-gray-900'}`}>Settings</h2>
+            <p className={darkMode ? 'text-gray-400' : 'text-gray-600'}>Configure your platform preferences</p>
           </div>
         </div>
         
         <div className="flex items-center space-x-4">
           <button
             onClick={handleReset}
-            className="flex items-center space-x-2 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
+            className={`flex items-center space-x-2 px-4 py-2 border ${darkMode ? 'border-gray-600 text-gray-300 hover:bg-gray-700' : 'border-gray-300 text-gray-700 hover:bg-gray-50'} rounded-lg transition-colors`}
           >
             <RefreshCw className="h-4 w-4" />
             <span>Reset</span>
@@ -504,7 +521,7 @@ const SettingsTab: React.FC = () => {
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
         {/* Settings Navigation */}
         <div className="lg:col-span-1">
-          <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-4">
+          <div className={`${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'} rounded-xl shadow-sm border p-4`}>
             <nav className="space-y-2">
               {sections.map((section) => (
                 <button
@@ -513,7 +530,7 @@ const SettingsTab: React.FC = () => {
                   className={`w-full flex items-center space-x-3 px-3 py-2 rounded-lg text-left transition-colors ${
                     activeSection === section.id
                       ? 'bg-blue-50 text-blue-700 border border-blue-200'
-                      : 'text-gray-700 hover:bg-gray-50'
+                      : `${darkMode ? 'text-gray-300 hover:bg-gray-700' : 'text-gray-700 hover:bg-gray-50'}`
                   }`}
                 >
                   <section.icon className="h-5 w-5" />
@@ -526,12 +543,12 @@ const SettingsTab: React.FC = () => {
 
         {/* Settings Content */}
         <div className="lg:col-span-3">
-          <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+          <div className={`${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'} rounded-xl shadow-sm border p-6`}>
             <div className="mb-6">
-              <h3 className="text-lg font-semibold text-gray-900 capitalize">
+              <h3 className={`text-lg font-semibold ${darkMode ? 'text-white' : 'text-gray-900'} capitalize`}>
                 {activeSection} Settings
               </h3>
-              <p className="text-sm text-gray-600 mt-1">
+              <p className={`text-sm ${darkMode ? 'text-gray-400' : 'text-gray-600'} mt-1`}>
                 Configure your {activeSection} preferences and options.
               </p>
             </div>
