@@ -1,5 +1,5 @@
 import React from 'react';
-import { BarChart3, Map, Calendar, Settings, Users } from 'lucide-react';
+import { BarChart3, Map, Calendar, Settings, Users, Car, Zap, GraduationCap, Bike, Trash2, Truck, AlertTriangle } from 'lucide-react';
 
 interface NavigationProps {
   activeTab: string;
@@ -10,6 +10,13 @@ const Navigation: React.FC<NavigationProps> = ({ activeTab, onTabChange }) => {
   const tabs = [
     { id: 'dashboard', label: 'Dashboard', icon: BarChart3 },
     { id: 'map', label: 'Live Map', icon: Map },
+    { id: 'parking', label: 'Parking', icon: Car },
+    { id: 'parking-ev', label: 'Parking + EV', icon: Zap },
+    { id: 'school-drop', label: 'School Drop-off', icon: GraduationCap },
+    { id: 'cycling', label: 'Cycling', icon: Bike },
+    { id: 'trash-collection', label: 'Waste Collection', icon: Trash2 },
+    { id: 'delivery', label: 'Delivery', icon: Truck },
+    { id: 'congestion', label: 'Traffic', icon: AlertTriangle },
     { id: 'bookings', label: 'Bookings', icon: Calendar },
     { id: 'users', label: 'Users', icon: Users },
     { id: 'settings', label: 'Settings', icon: Settings },
@@ -18,12 +25,12 @@ const Navigation: React.FC<NavigationProps> = ({ activeTab, onTabChange }) => {
   return (
     <nav className="bg-white shadow-sm border-b border-gray-200">
       <div className="px-6">
-        <div className="flex space-x-8">
+        <div className="flex space-x-6 overflow-x-auto">
           {tabs.map((tab) => (
             <button
               key={tab.id}
               onClick={() => onTabChange(tab.id)}
-              className={`flex items-center space-x-2 py-4 border-b-2 transition-colors ${
+              className={`flex items-center space-x-2 py-4 border-b-2 transition-colors whitespace-nowrap ${
                 activeTab === tab.id
                   ? 'border-blue-600 text-blue-600'
                   : 'border-transparent text-gray-500 hover:text-gray-700'

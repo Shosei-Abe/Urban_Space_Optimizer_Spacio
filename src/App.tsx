@@ -8,6 +8,9 @@ import SpaceMap from './components/SpaceMap';
 import BookingManager from './components/BookingManager';
 import SubscriptionPage from './components/subscription/SubscriptionPage';
 import SubscriptionSuccess from './components/subscription/SubscriptionSuccess';
+import ParkingTab from './components/specialized/ParkingTab';
+import ParkingEVTab from './components/specialized/ParkingEVTab';
+import CongestionTab from './components/specialized/CongestionTab';
 import { mockSpaces, mockBookings, mockAnalytics } from './data/mockData';
 import { CurbsideSpace } from './types';
 
@@ -71,6 +74,40 @@ function App() {
         return <Dashboard analytics={mockAnalytics} />;
       case 'map':
         return <SpaceMap spaces={mockSpaces} onSpaceSelect={handleSpaceSelect} />;
+      case 'parking':
+        return <ParkingTab spaces={mockSpaces} />;
+      case 'parking-ev':
+        return <ParkingEVTab spaces={mockSpaces} />;
+      case 'school-drop':
+        return (
+          <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-8 text-center">
+            <h2 className="text-2xl font-bold text-gray-900 mb-4">School Drop-off Management</h2>
+            <p className="text-gray-600">School drop-off and pickup zone management coming soon...</p>
+          </div>
+        );
+      case 'cycling':
+        return (
+          <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-8 text-center">
+            <h2 className="text-2xl font-bold text-gray-900 mb-4">Cycling Infrastructure</h2>
+            <p className="text-gray-600">Bike parking and cycling infrastructure management coming soon...</p>
+          </div>
+        );
+      case 'trash-collection':
+        return (
+          <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-8 text-center">
+            <h2 className="text-2xl font-bold text-gray-900 mb-4">Waste Collection Management</h2>
+            <p className="text-gray-600">Municipal waste collection scheduling and management coming soon...</p>
+          </div>
+        );
+      case 'delivery':
+        return (
+          <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-8 text-center">
+            <h2 className="text-2xl font-bold text-gray-900 mb-4">Delivery Zone Management</h2>
+            <p className="text-gray-600">Last-mile delivery and loading zone management coming soon...</p>
+          </div>
+        );
+      case 'congestion':
+        return <CongestionTab spaces={mockSpaces} />;
       case 'bookings':
         return <BookingManager bookings={mockBookings} />;
       case 'users':

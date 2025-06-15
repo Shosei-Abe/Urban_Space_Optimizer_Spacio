@@ -1,0 +1,205 @@
+import React, { useState } from 'react';
+import { Car, Search, Filter, MapPin, Clock, DollarSign, Navigation } from 'lucide-react';
+import { CurbsideSpace } from '../../types';
+import GoogleMapComponent from '../maps/GoogleMapComponent';
+import SpaceCard from '../SpaceCard';
+
+interface ParkingTabProps {
+  spaces: CurbsideSpace[];
+}
+
+const ParkingTab: React.FC<ParkingTabProps> = ({ spaces }) => {
+  const [selectedSpace, setSelectedSpace] = useState<CurbsideSpace | null>(null);
+  const [searchTerm, setSearchTerm] = useState('');
+  const [priceFilter, setPriceFilter] = useState<'all' | 'free' | 'paid'>('all');
+  const [durationFilter, setDurationFilter] = useState<'all' | 'short' | 'long'>('all');
+
+  const parkingSpaces = spaces.filter(space => space.type === 'parking');
+
+  const filteredSpaces = parkingSpaces.filter(space => {
+    const matchesSearch = space.location.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                         space.address.toLowerCase().includes(searchTerm.toLowerCase());
+    const matchesPrice = priceFilter === 'all' || 
+                        (priceFilter === 'free' && space.price === 0) ||
+                        (priceFilter === 'paid' && space.price > 0);
+    const matchesDuration = durationFilter === 'all' ||
+                           (durationFilter === 'short' && space.maxDuration <= 120) ||
+                           (durationFilter === 'long' && space.maxDuration > 120);
+    
+    return matchesSearch && matchesPrice && matchesDuration;
+  });
+
+  const stats = {
+    total: parkingSpaces.length,
+    available: parkingSpaces.filter(s => s.status === 'available').length,
+    withEV: parkingSpaces.filter(s => s.features.includes('EV Charging')).length,
+    avgPrice: parkingSpaces.reduce((sum, s) => sum + s.price, 0) / parkingSpaces.length,
+  };
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center space-x-3">
+          <Car className="h-8 w-8 text-blue-600" />
+          <div>
+            <h2 className="text-2xl font-bold text-gray-900">Parking Spaces</h2>
+            <p className="text-gray-600">Find and book parking spaces across the city</p>
+          </div>
+        </div>
+        
+        <div className="flex items-center space-x-4">
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
+            <input
+              type="text"
+              placeholder="Search parking locations..."
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="pl-10 pr-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+            />
+          </div>
+          
+          <select
+            value={priceFilter}
+            onChange={(e) => setPriceFilter(e.target.value as any)}
+            className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+          >
+            <option value="all">All Prices</option>
+            <option value="free">Free</option>
+            <option value="paid">Paid</option>
+          </select>
+          
+          <select
+            value={durationFilter}
+            onChange={(e) => setDurationFilter(e.target.value as any)}
+            className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+          >
+            <option value="all">All Durations</option>
+            <option value="short">Short-term (≤2h)</option>
+            <option value="long">Long-term (>2h)</option>
+          </select>
+        </div>
+      </div>
+
+      {/* Stats Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-6">
+        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm font-medium text-gray-600">Total Spaces</p>
+              <p className="text-3xl font-bold text-blue-600 mt-2">{stats.total}</p>
+            </div>
+            <Car className="h-8 w-8 text-blue-600" />
+          </div>
+        </div>
+        
+        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm font-medium text-gray-600">Available Now</p>
+              <p className="text-3xl font-bold text-green-600 mt-2">{stats.available}</p>
+            </div>
+            <MapPin className="h-8 w-8 text-green-600" />
+          </div>
+        </div>
+        
+        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm font-medium text-gray-600">With EV Charging</p>
+              <p className="text-3xl font-bold text-emerald-600 mt-2">{stats.withEV}</p>
+            </div>
+            <div className="h-8 w-8 bg-emerald-600 rounded-lg flex items-center justify-center">
+              <span className="text-white text-lg">⚡</span>
+            </div>
+          </div>
+        </div>
+        
+        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm font-medium text-gray-600">Avg. Price</p>
+              <p className="text-3xl font-bold text-purple-600 mt-2">${stats.avgPrice.toFixed(2)}</p>
+            </div>
+            <DollarSign className="h-8 w-8 text-purple-600" />
+          </div>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Map */}
+        <div className="lg:col-span-2 bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-lg font-semibold text-gray-900">Parking Map</h3>
+            <div className="flex items-center space-x-2">
+              <button className="flex items-center space-x-2 px-3 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors">
+                <Navigation className="h-4 w-4" />
+                <span>Navigate</span>
+              </button>
+            </div>
+          </div>
+          
+          <div className="h-96">
+            <GoogleMapComponent
+              spaces={filteredSpaces}
+              onSpaceSelect={setSelectedSpace}
+              selectedSpace={selectedSpace}
+              filterType="parking"
+              showRouting={true}
+            />
+          </div>
+        </div>
+
+        {/* Space Details */}
+        <div className="space-y-4">
+          <h3 className="text-lg font-semibold text-gray-900">Space Details</h3>
+          {selectedSpace ? (
+            <SpaceCard space={selectedSpace} />
+          ) : (
+            <div className="bg-gray-50 rounded-lg p-8 text-center">
+              <Car className="h-12 w-12 text-gray-400 mx-auto mb-4" />
+              <p className="text-gray-500 mb-2">Select a parking space to view details</p>
+              <p className="text-sm text-gray-400">
+                {filteredSpaces.length} spaces available
+              </p>
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Quick Actions */}
+      <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+        <h3 className="text-lg font-semibold text-gray-900 mb-4">Quick Actions</h3>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <button className="flex items-center space-x-3 p-4 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 transition-colors">
+            <Car className="h-6 w-6 text-blue-600" />
+            <div className="text-left">
+              <p className="font-medium text-blue-900">Find Nearest Parking</p>
+              <p className="text-sm text-blue-700">Locate closest available space</p>
+            </div>
+          </button>
+          
+          <button className="flex items-center space-x-3 p-4 bg-green-50 border border-green-200 rounded-lg hover:bg-green-100 transition-colors">
+            <div className="h-6 w-6 bg-green-600 rounded flex items-center justify-center">
+              <span className="text-white text-sm">⚡</span>
+            </div>
+            <div className="text-left">
+              <p className="font-medium text-green-900">EV Charging Spots</p>
+              <p className="text-sm text-green-700">Find electric vehicle charging</p>
+            </div>
+          </button>
+          
+          <button className="flex items-center space-x-3 p-4 bg-purple-50 border border-purple-200 rounded-lg hover:bg-purple-100 transition-colors">
+            <Clock className="h-6 w-6 text-purple-600" />
+            <div className="text-left">
+              <p className="font-medium text-purple-900">Reserve in Advance</p>
+              <p className="text-sm text-purple-700">Book for future dates</p>
+            </div>
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default ParkingTab;
