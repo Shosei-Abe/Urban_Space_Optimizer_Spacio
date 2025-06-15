@@ -3,7 +3,7 @@ import { Loader } from '@googlemaps/js-api-loader';
 import { CurbsideSpace } from '../../types';
 import { searchNearbyParking, searchEVCharging, ParkopediaSpot, parkopediaAPI } from '../../lib/parkopedia';
 import { getNearbyEVChargers, EnodeCharger } from '../../lib/enode';
-import { Navigation, Zap, Route, AlertTriangle, MapPin, RefreshCw, Info, Battery } from 'lucide-react';
+import { Navigation, Zap, Route, AlertTriangle, MapPin, RefreshCw, Info, Battery, Loader2 } from 'lucide-react';
 
 interface GoogleMapComponentProps {
   spaces: CurbsideSpace[];
@@ -38,6 +38,8 @@ const GoogleMapComponent: React.FC<GoogleMapComponentProps> = ({
   const [enodeChargers, setEnodeChargers] = useState<EnodeCharger[]>([]);
   const [lastUpdate, setLastUpdate] = useState<Date>(new Date());
   const [dataSourceInfo, setDataSourceInfo] = useState<{ source: string; description: string }>({ source: '', description: '' });
+  const [locationLoading, setLocationLoading] = useState(true);
+  const [currentCity, setCurrentCity] = useState<string>('');
 
   const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
 
@@ -45,6 +47,7 @@ const GoogleMapComponent: React.FC<GoogleMapComponentProps> = ({
     // Check if API key is available
     if (!apiKey || apiKey === 'your_google_maps_api_key') {
       setMapError('Google Maps API key is not configured. Please add VITE_GOOGLE_MAPS_API_KEY to your .env file.');
+      setLocationLoading(false);
       return;
     }
 
@@ -58,9 +61,13 @@ const GoogleMapComponent: React.FC<GoogleMapComponentProps> = ({
       try {
         await loader.load();
         
+        // Get user location first
+        const location = await getCurrentLocation();
+        setUserLocation(location);
+        
         if (mapRef.current) {
           const mapInstance = new google.maps.Map(mapRef.current, {
-            center: { lat: 40.7128, lng: -74.0060 }, // NYC center
+            center: location,
             zoom: 13,
             styles: [
               {
@@ -85,58 +92,86 @@ const GoogleMapComponent: React.FC<GoogleMapComponentProps> = ({
           // Get data source info
           setDataSourceInfo(parkopediaAPI.getDataSourceInfo());
 
-          // Get user location
-          if (navigator.geolocation) {
-            navigator.geolocation.getCurrentPosition(
-              (position) => {
-                const userPos = {
-                  lat: position.coords.latitude,
-                  lng: position.coords.longitude,
-                };
-                setUserLocation(userPos);
-                
-                // Add user location marker
-                new google.maps.Marker({
-                  position: userPos,
-                  map: mapInstance,
-                  title: 'Your Location',
-                  icon: {
-                    url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
-                      <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <circle cx="12" cy="12" r="8" fill="#3B82F6" stroke="#FFFFFF" stroke-width="2"/>
-                        <circle cx="12" cy="12" r="3" fill="#FFFFFF"/>
-                      </svg>
-                    `),
-                    scaledSize: new google.maps.Size(24, 24),
-                  },
-                });
+          // Add user location marker
+          new google.maps.Marker({
+            position: location,
+            map: mapInstance,
+            title: `Your Location - ${currentCity}`,
+            icon: {
+              url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <circle cx="12" cy="12" r="8" fill="#3B82F6" stroke="#FFFFFF" stroke-width="2"/>
+                  <circle cx="12" cy="12" r="3" fill="#FFFFFF"/>
+                </svg>
+              `),
+              scaledSize: new google.maps.Size(24, 24),
+            },
+          });
 
-                // Load data for user location
-                loadParkopediaData(userPos, mapInstance);
-                if (showEVChargers) {
-                  loadEnodeData(userPos, mapInstance);
-                }
-              },
-              () => {
-                console.log('Geolocation permission denied');
-                const defaultLocation = { lat: 40.7128, lng: -74.0060 };
-                setUserLocation(defaultLocation);
-                loadParkopediaData(defaultLocation, mapInstance);
-                if (showEVChargers) {
-                  loadEnodeData(defaultLocation, mapInstance);
-                }
-              }
-            );
+          // Load data for user location
+          loadParkopediaData(location, mapInstance);
+          if (showEVChargers) {
+            loadEnodeData(location, mapInstance);
           }
         }
       } catch (error) {
         console.error('Error loading Google Maps:', error);
         setMapError('Failed to load Google Maps. Please check your API key and internet connection.');
+      } finally {
+        setLocationLoading(false);
       }
     };
 
     initMap();
-  }, [apiKey]);
+  }, [apiKey, showEVChargers]);
+
+  const getCurrentLocation = (): Promise<{ lat: number; lng: number }> => {
+    return new Promise((resolve, reject) => {
+      if (!navigator.geolocation) {
+        console.log('Geolocation is not supported');
+        const defaultLocation = { lat: 40.7128, lng: -74.0060 }; // NYC
+        setCurrentCity('New York');
+        resolve(defaultLocation);
+        return;
+      }
+
+      navigator.geolocation.getCurrentPosition(
+        async (position) => {
+          const location = {
+            lat: position.coords.latitude,
+            lng: position.coords.longitude,
+          };
+
+          // Get city name from coordinates
+          try {
+            const response = await fetch(
+              `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${location.lat}&longitude=${location.lng}&localityLanguage=en`
+            );
+            const data = await response.json();
+            const city = data.city || data.locality || data.principalSubdivision || 'Current Location';
+            setCurrentCity(city);
+          } catch (error) {
+            console.error('Error getting city name:', error);
+            setCurrentCity('Current Location');
+          }
+
+          resolve(location);
+        },
+        (error) => {
+          console.log('Geolocation permission denied or failed:', error);
+          // Fallback to default location
+          const defaultLocation = { lat: 40.7128, lng: -74.0060 }; // NYC
+          setCurrentCity('New York (Default)');
+          resolve(defaultLocation);
+        },
+        {
+          enableHighAccuracy: true,
+          timeout: 10000,
+          maximumAge: 300000, // 5 minutes
+        }
+      );
+    });
+  };
 
   const loadParkopediaData = async (location: { lat: number; lng: number }, mapInstance: google.maps.Map) => {
     try {
@@ -562,6 +597,19 @@ const GoogleMapComponent: React.FC<GoogleMapComponentProps> = ({
     }
   };
 
+  // Show loading state while getting location
+  if (locationLoading) {
+    return (
+      <div className="relative h-full flex items-center justify-center bg-gray-50 rounded-lg">
+        <div className="text-center p-8">
+          <Loader2 className="h-12 w-12 text-blue-600 mx-auto mb-4 animate-spin" />
+          <h3 className="text-lg font-semibold text-gray-900 mb-2">Getting Your Location</h3>
+          <p className="text-gray-600">Please allow location access to show nearby spaces</p>
+        </div>
+      </div>
+    );
+  }
+
   // Show error message if API key is not configured
   if (mapError) {
     return (
@@ -629,6 +677,20 @@ const GoogleMapComponent: React.FC<GoogleMapComponentProps> = ({
           </div>
         )}
       </div>
+
+      {/* Current Location Info */}
+      {userLocation && currentCity && (
+        <div className="absolute top-4 left-4 bg-white rounded-lg shadow-lg p-3">
+          <div className="flex items-center space-x-2 mb-2">
+            <MapPin className="h-4 w-4 text-blue-600" />
+            <span className="text-sm font-medium text-blue-900">Your Location</span>
+          </div>
+          <div className="text-xs text-gray-600">
+            <div>{currentCity}</div>
+            <div>({userLocation.lat.toFixed(4)}, {userLocation.lng.toFixed(4)})</div>
+          </div>
+        </div>
+      )}
 
       {/* Data Source Info */}
       {(parkopediaSpots.length > 0 || enodeChargers.length > 0) && (

@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { MapPin, Navigation, Filter, Search, Car, Truck, Bike, GraduationCap, Trash2, Package } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { MapPin, Navigation, Filter, Search, Car, Truck, Bike, GraduationCap, Trash2, Package, Loader2 } from 'lucide-react';
 import { CurbsideSpace } from '../types';
 import SpaceCard from './SpaceCard';
 import GoogleMapComponent from './maps/GoogleMapComponent';
@@ -14,6 +14,62 @@ const SpaceMap: React.FC<SpaceMapProps> = ({ spaces, onSpaceSelect }) => {
   const [filterType, setFilterType] = useState<string>('all');
   const [filterStatus, setFilterStatus] = useState<string>('all');
   const [searchTerm, setSearchTerm] = useState('');
+  const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
+  const [currentCity, setCurrentCity] = useState<string>('');
+  const [locationLoading, setLocationLoading] = useState(true);
+
+  useEffect(() => {
+    getCurrentLocation();
+  }, []);
+
+  const getCurrentLocation = async () => {
+    if (!navigator.geolocation) {
+      console.log('Geolocation is not supported');
+      const defaultLocation = { lat: 40.7128, lng: -74.0060 }; // NYC
+      setUserLocation(defaultLocation);
+      setCurrentCity('New York (Default)');
+      setLocationLoading(false);
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      async (position) => {
+        const location = {
+          lat: position.coords.latitude,
+          lng: position.coords.longitude,
+        };
+        setUserLocation(location);
+
+        // Get city name from coordinates
+        try {
+          const response = await fetch(
+            `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${location.lat}&longitude=${location.lng}&localityLanguage=en`
+          );
+          const data = await response.json();
+          const city = data.city || data.locality || data.principalSubdivision || 'Current Location';
+          setCurrentCity(city);
+        } catch (error) {
+          console.error('Error getting city name:', error);
+          setCurrentCity('Current Location');
+        }
+
+        setLocationLoading(false);
+      },
+      (error) => {
+        console.log('Geolocation permission denied or failed:', error);
+        // Fallback to default location
+        const defaultLocation = { lat: 40.7128, lng: -74.0060 }; // NYC
+        setUserLocation(defaultLocation);
+        setCurrentCity('New York (Default)');
+        setLocationLoading(false);
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: 10000,
+        maximumAge: 300000, // 5 minutes
+      }
+    );
+  };
 
   const filteredSpaces = spaces.filter(space => {
     const matchesType = filterType === 'all' || space.type === filterType;
@@ -59,10 +115,36 @@ const SpaceMap: React.FC<SpaceMapProps> = ({ spaces, onSpaceSelect }) => {
     onSpaceSelect(space);
   };
 
+  if (locationLoading) {
+    return (
+      <div className="space-y-6">
+        <div className="flex items-center justify-between">
+          <h2 className="text-2xl font-bold text-gray-900">Urban Space Management Map</h2>
+        </div>
+        
+        <div className="flex items-center justify-center h-96 bg-gray-50 rounded-lg">
+          <div className="text-center">
+            <Loader2 className="h-12 w-12 text-blue-600 mx-auto mb-4 animate-spin" />
+            <h3 className="text-lg font-semibold text-gray-900 mb-2">Getting Your Location</h3>
+            <p className="text-gray-600">Please allow location access to show nearby spaces</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <h2 className="text-2xl font-bold text-gray-900">Urban Space Management Map</h2>
+        <div className="flex items-center space-x-3">
+          <h2 className="text-2xl font-bold text-gray-900">Urban Space Management Map</h2>
+          {currentCity && (
+            <div className="flex items-center space-x-2 bg-blue-50 px-3 py-1 rounded-full">
+              <MapPin className="h-4 w-4 text-blue-600" />
+              <span className="text-sm font-medium text-blue-900">{currentCity}</span>
+            </div>
+          )}
+        </div>
         <div className="flex items-center space-x-4">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
@@ -169,6 +251,11 @@ const SpaceMap: React.FC<SpaceMapProps> = ({ spaces, onSpaceSelect }) => {
               <p className="text-sm text-gray-400">
                 {filteredSpaces.length} spaces match your current filters
               </p>
+              {currentCity && (
+                <p className="text-sm text-blue-600 mt-2">
+                  Showing spaces near {currentCity}
+                </p>
+              )}
             </div>
           )}
         </div>

@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Car, Search, Filter, MapPin, Clock, DollarSign, Navigation } from 'lucide-react';
+import React, { useState, useEffect } from 'react';
+import { Car, Search, Filter, MapPin, Clock, DollarSign, Navigation, Loader2 } from 'lucide-react';
 import { CurbsideSpace } from '../../types';
 import GoogleMapComponent from '../maps/GoogleMapComponent';
 import SpaceCard from '../SpaceCard';
@@ -14,6 +14,9 @@ const ParkingTab: React.FC<ParkingTabProps> = ({ spaces }) => {
   const [searchTerm, setSearchTerm] = useState('');
   const [priceFilter, setPriceFilter] = useState<'all' | 'free' | 'paid'>('all');
   const [durationFilter, setDurationFilter] = useState<'all' | 'short' | 'long'>('all');
+  const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
+  const [currentCity, setCurrentCity] = useState<string>('');
+  const [locationLoading, setLocationLoading] = useState(true);
 
   const parkingSpaces = spaces.filter(space => space.type === 'parking');
 
@@ -37,6 +40,83 @@ const ParkingTab: React.FC<ParkingTabProps> = ({ spaces }) => {
     avgPrice: parkingSpaces.reduce((sum, s) => sum + s.price, 0) / parkingSpaces.length,
   };
 
+  useEffect(() => {
+    getCurrentLocation();
+  }, []);
+
+  const getCurrentLocation = async () => {
+    if (!navigator.geolocation) {
+      console.log('Geolocation is not supported');
+      const defaultLocation = { lat: 40.7128, lng: -74.0060 }; // NYC
+      setUserLocation(defaultLocation);
+      setCurrentCity('New York (Default)');
+      setLocationLoading(false);
+      return;
+    }
+
+    navigator.geolocation.getCurrentPosition(
+      async (position) => {
+        const location = {
+          lat: position.coords.latitude,
+          lng: position.coords.longitude,
+        };
+        setUserLocation(location);
+
+        // Get city name from coordinates
+        try {
+          const response = await fetch(
+            `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${location.lat}&longitude=${location.lng}&localityLanguage=en`
+          );
+          const data = await response.json();
+          const city = data.city || data.locality || data.principalSubdivision || 'Current Location';
+          setCurrentCity(city);
+        } catch (error) {
+          console.error('Error getting city name:', error);
+          setCurrentCity('Current Location');
+        }
+
+        setLocationLoading(false);
+      },
+      (error) => {
+        console.log('Geolocation permission denied or failed:', error);
+        // Fallback to default location
+        const defaultLocation = { lat: 40.7128, lng: -74.0060 }; // NYC
+        setUserLocation(defaultLocation);
+        setCurrentCity('New York (Default)');
+        setLocationLoading(false);
+      },
+      {
+        enableHighAccuracy: true,
+        timeout: 10000,
+        maximumAge: 300000, // 5 minutes
+      }
+    );
+  };
+
+  if (locationLoading) {
+    return (
+      <div className="space-y-6">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center space-x-3">
+            <Car className="h-8 w-8 text-blue-600" />
+            <div>
+              <h2 className="text-2xl font-bold text-gray-900">Parking Spaces</h2>
+              <p className="text-gray-600">Find and book parking spaces across the city</p>
+            </div>
+          </div>
+        </div>
+        
+        <div className="flex items-center justify-center h-96 bg-gray-50 rounded-lg">
+          <div className="text-center">
+            <Loader2 className="h-12 w-12 text-blue-600 mx-auto mb-4 animate-spin" />
+            <h3 className="text-lg font-semibold text-gray-900 mb-2">Getting Your Location</h3>
+            <p className="text-gray-600">Please allow location access to show nearby parking</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -44,7 +124,7 @@ const ParkingTab: React.FC<ParkingTabProps> = ({ spaces }) => {
           <Car className="h-8 w-8 text-blue-600" />
           <div>
             <h2 className="text-2xl font-bold text-gray-900">Parking Spaces</h2>
-            <p className="text-gray-600">Find and book parking spaces across the city</p>
+            <p className="text-gray-600">Find and book parking spaces in {currentCity}</p>
           </div>
         </div>
         
@@ -77,7 +157,7 @@ const ParkingTab: React.FC<ParkingTabProps> = ({ spaces }) => {
           >
             <option value="all">All Durations</option>
             <option value="short">Short-term (≤2h)</option>
-            <option value="long">Long-term ({'>'}2h)</option>
+            <option value="long">Long-term (>2h)</option>
           </select>
         </div>
       </div>
@@ -171,6 +251,11 @@ const ParkingTab: React.FC<ParkingTabProps> = ({ spaces }) => {
               <p className="text-sm text-gray-400">
                 {filteredSpaces.length} spaces available
               </p>
+              {currentCity && (
+                <p className="text-sm text-blue-600 mt-2">
+                  Near {currentCity}
+                </p>
+              )}
             </div>
           )}
         </div>
