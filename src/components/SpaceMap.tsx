@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { MapPin, Navigation, Filter, Search, Car, Truck, Bike, GraduationCap, Trash2, Package } from 'lucide-react';
 import { CurbsideSpace } from '../types';
 import SpaceCard from './SpaceCard';
+import GoogleMapComponent from './maps/GoogleMapComponent';
 
 interface SpaceMapProps {
   spaces: CurbsideSpace[];
@@ -21,31 +22,6 @@ const SpaceMap: React.FC<SpaceMapProps> = ({ spaces, onSpaceSelect }) => {
                          space.address.toLowerCase().includes(searchTerm.toLowerCase());
     return matchesType && matchesStatus && matchesSearch;
   });
-
-  const getStatusColor = (status: string) => {
-    switch (status) {
-      case 'available': return 'bg-green-500';
-      case 'occupied': return 'bg-red-500';
-      case 'reserved': return 'bg-yellow-500';
-      case 'maintenance': return 'bg-gray-500';
-      case 'scheduled': return 'bg-blue-500';
-      default: return 'bg-gray-500';
-    }
-  };
-
-  const getTypeIcon = (type: string) => {
-    switch (type) {
-      case 'parking': return '🚗';
-      case 'loading': return '🚛';
-      case 'pickup': return '🚕';
-      case 'delivery': return '📦';
-      case 'last_mile_delivery': return '🚚';
-      case 'school_dropoff': return '🎓';
-      case 'cycling': return '🚲';
-      case 'trash_collection': return '🗑️';
-      default: return '📍';
-    }
-  };
 
   const spaceTypeOptions = [
     { value: 'all', label: 'All Types', icon: MapPin },
@@ -77,6 +53,11 @@ const SpaceMap: React.FC<SpaceMapProps> = ({ spaces, onSpaceSelect }) => {
   };
 
   const stats = getSpaceStats();
+
+  const handleSpaceSelect = (space: CurbsideSpace) => {
+    setSelectedSpace(space);
+    onSpaceSelect(space);
+  };
 
   return (
     <div className="space-y-6">
@@ -165,82 +146,14 @@ const SpaceMap: React.FC<SpaceMapProps> = ({ spaces, onSpaceSelect }) => {
             </button>
           </div>
           
-          {/* Simulated Map */}
-          <div className="relative bg-gray-100 rounded-lg h-96 overflow-hidden">
-            <div className="absolute inset-0 bg-gradient-to-br from-blue-50 to-green-50">
-              {/* Grid overlay for map effect */}
-              <div className="absolute inset-0 opacity-10">
-                {Array.from({ length: 20 }).map((_, i) => (
-                  <div key={i} className="border-b border-gray-300" style={{ height: '5%' }}></div>
-                ))}
-                {Array.from({ length: 20 }).map((_, i) => (
-                  <div key={i} className="absolute border-r border-gray-300 h-full" style={{ left: `${i * 5}%`, width: '1px' }}></div>
-                ))}
-              </div>
-              
-              {/* Space markers */}
-              {filteredSpaces.map((space, index) => (
-                <div
-                  key={space.id}
-                  className={`absolute transform -translate-x-1/2 -translate-y-1/2 cursor-pointer hover:scale-110 transition-transform ${
-                    selectedSpace?.id === space.id ? 'z-20' : 'z-10'
-                  }`}
-                  style={{
-                    left: `${15 + (index % 5) * 18}%`,
-                    top: `${15 + Math.floor(index / 5) * 20}%`,
-                  }}
-                  onClick={() => {
-                    setSelectedSpace(space);
-                    onSpaceSelect(space);
-                  }}
-                >
-                  <div className={`relative ${getStatusColor(space.status)} rounded-full p-3 shadow-lg`}>
-                    <span className="text-white text-lg">{getTypeIcon(space.type)}</span>
-                    {selectedSpace?.id === space.id && (
-                      <div className="absolute -bottom-2 left-1/2 transform -translate-x-1/2 w-0 h-0 border-l-4 border-r-4 border-t-4 border-transparent border-t-white"></div>
-                    )}
-                  </div>
-                  
-                  {/* Priority indicator */}
-                  {space.priority === 'emergency' && (
-                    <div className="absolute -top-1 -right-1 w-3 h-3 bg-red-600 rounded-full border-2 border-white"></div>
-                  )}
-                  
-                  {/* Status pulse for available spaces */}
-                  {space.status === 'available' && (
-                    <div className="absolute inset-0 rounded-full bg-green-500 opacity-25 animate-ping"></div>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Map Legend */}
-          <div className="mt-4 grid grid-cols-2 md:grid-cols-3 gap-4 text-sm">
-            <div className="flex items-center space-x-2">
-              <div className="w-3 h-3 bg-green-500 rounded-full"></div>
-              <span>Available</span>
-            </div>
-            <div className="flex items-center space-x-2">
-              <div className="w-3 h-3 bg-red-500 rounded-full"></div>
-              <span>Occupied</span>
-            </div>
-            <div className="flex items-center space-x-2">
-              <div className="w-3 h-3 bg-yellow-500 rounded-full"></div>
-              <span>Reserved</span>
-            </div>
-            <div className="flex items-center space-x-2">
-              <div className="w-3 h-3 bg-blue-500 rounded-full"></div>
-              <span>Scheduled</span>
-            </div>
-            <div className="flex items-center space-x-2">
-              <div className="w-3 h-3 bg-gray-500 rounded-full"></div>
-              <span>Maintenance</span>
-            </div>
-            <div className="flex items-center space-x-2">
-              <div className="w-3 h-3 bg-red-600 rounded-full border border-white"></div>
-              <span>Emergency Priority</span>
-            </div>
+          <div className="h-96">
+            <GoogleMapComponent
+              spaces={filteredSpaces}
+              onSpaceSelect={handleSpaceSelect}
+              selectedSpace={selectedSpace}
+              filterType={filterType}
+              showRouting={true}
+            />
           </div>
         </div>
 

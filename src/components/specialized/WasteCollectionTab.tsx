@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Trash2, Calendar, Clock, Truck, MapPin, AlertTriangle, CheckCircle, Users, Recycle } from 'lucide-react';
 import { CurbsideSpace } from '../../types';
+import GoogleMapComponent from '../maps/GoogleMapComponent';
 
 interface WasteCollectionTabProps {
   spaces: CurbsideSpace[];
@@ -10,6 +11,7 @@ const WasteCollectionTab: React.FC<WasteCollectionTabProps> = ({ spaces }) => {
   const [selectedRoute, setSelectedRoute] = useState<string>('all');
   const [wasteType, setWasteType] = useState<'all' | 'general' | 'recycling' | 'organic'>('all');
   const [timeFilter, setTimeFilter] = useState<'today' | 'week' | 'month'>('today');
+  const [selectedSpace, setSelectedSpace] = useState<CurbsideSpace | null>(null);
 
   const wasteSpaces = spaces.filter(space => space.type === 'trash_collection');
 
@@ -24,7 +26,9 @@ const WasteCollectionTab: React.FC<WasteCollectionTabProps> = ({ spaces }) => {
       wasteTypes: ['General', 'Recycling'],
       vehiclesAssigned: 2,
       completedStops: 18,
-      totalStops: 28
+      totalStops: 28,
+      currentLocation: { lat: 40.7749, lng: -73.9857 },
+      nextStop: 'Oak Street Block'
     },
     {
       id: 'route-2',
@@ -36,7 +40,9 @@ const WasteCollectionTab: React.FC<WasteCollectionTabProps> = ({ spaces }) => {
       wasteTypes: ['General', 'Recycling', 'Organic'],
       vehiclesAssigned: 3,
       completedStops: 0,
-      totalStops: 22
+      totalStops: 22,
+      currentLocation: { lat: 40.7128, lng: -74.0060 },
+      nextStop: 'Starting Depot'
     },
     {
       id: 'route-3',
@@ -48,7 +54,9 @@ const WasteCollectionTab: React.FC<WasteCollectionTabProps> = ({ spaces }) => {
       wasteTypes: ['General', 'Recycling'],
       vehiclesAssigned: 2,
       completedStops: 35,
-      totalStops: 35
+      totalStops: 35,
+      currentLocation: { lat: 40.7398, lng: -73.9903 },
+      nextStop: 'Route Complete'
     },
   ];
 
@@ -65,31 +73,36 @@ const WasteCollectionTab: React.FC<WasteCollectionTabProps> = ({ spaces }) => {
       day: 'Monday',
       routes: ['Residential North', 'Business District'],
       wasteTypes: ['General', 'Recycling'],
-      vehicles: 5
+      vehicles: 5,
+      status: 'active'
     },
     {
       day: 'Tuesday',
       routes: ['Residential South', 'Industrial Zone'],
       wasteTypes: ['General', 'Recycling'],
-      vehicles: 4
+      vehicles: 4,
+      status: 'scheduled'
     },
     {
       day: 'Wednesday',
       routes: ['Downtown Core', 'University Area'],
       wasteTypes: ['General', 'Organic'],
-      vehicles: 6
+      vehicles: 6,
+      status: 'scheduled'
     },
     {
       day: 'Thursday',
       routes: ['Residential East', 'Shopping District'],
       wasteTypes: ['General', 'Recycling'],
-      vehicles: 5
+      vehicles: 5,
+      status: 'scheduled'
     },
     {
       day: 'Friday',
       routes: ['Residential West', 'Medical District'],
       wasteTypes: ['General', 'Recycling', 'Medical'],
-      vehicles: 4
+      vehicles: 4,
+      status: 'scheduled'
     },
   ];
 
@@ -99,6 +112,7 @@ const WasteCollectionTab: React.FC<WasteCollectionTabProps> = ({ spaces }) => {
       case 'in_progress': return 'text-blue-600 bg-blue-100';
       case 'scheduled': return 'text-yellow-600 bg-yellow-100';
       case 'delayed': return 'text-red-600 bg-red-100';
+      case 'active': return 'text-green-600 bg-green-100';
       default: return 'text-gray-600 bg-gray-100';
     }
   };
@@ -186,6 +200,10 @@ const WasteCollectionTab: React.FC<WasteCollectionTabProps> = ({ spaces }) => {
             <div>
               <p className="text-sm font-medium text-gray-600">Active Routes</p>
               <p className="text-3xl font-bold text-blue-600 mt-2">{wasteStats.routesActive}</p>
+              <div className="flex items-center space-x-1 mt-1">
+                <div className="w-2 h-2 bg-blue-500 rounded-full animate-pulse"></div>
+                <span className="text-xs text-blue-600">Live</span>
+              </div>
             </div>
             <MapPin className="h-8 w-8 text-blue-600" />
           </div>
@@ -212,9 +230,82 @@ const WasteCollectionTab: React.FC<WasteCollectionTabProps> = ({ spaces }) => {
         </div>
       </div>
 
-      {/* Collection Routes */}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Map */}
+        <div className="lg:col-span-2 bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-lg font-semibold text-gray-900">Real-time Collection Map</h3>
+            <div className="flex items-center space-x-1">
+              <div className="w-2 h-2 bg-gray-500 rounded-full animate-pulse"></div>
+              <span className="text-xs text-gray-600 font-medium">Live Tracking</span>
+            </div>
+          </div>
+          
+          <div className="h-96">
+            <GoogleMapComponent
+              spaces={wasteSpaces}
+              onSpaceSelect={setSelectedSpace}
+              selectedSpace={selectedSpace}
+              filterType="trash_collection"
+              showRouting={true}
+            />
+          </div>
+        </div>
+
+        {/* Collection Points */}
+        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+          <h3 className="text-lg font-semibold text-gray-900 mb-4">Collection Points</h3>
+          <div className="space-y-3">
+            {wasteSpaces.map((space) => (
+              <div 
+                key={space.id} 
+                className="p-3 border border-gray-200 rounded-lg cursor-pointer hover:border-gray-300 transition-colors"
+                onClick={() => setSelectedSpace(space)}
+              >
+                <div className="flex items-center justify-between mb-2">
+                  <h4 className="font-medium text-gray-900">{space.location}</h4>
+                  <div className="flex items-center space-x-2">
+                    <div className={`w-3 h-3 rounded-full ${
+                      space.status === 'scheduled' ? 'bg-yellow-500 animate-pulse' :
+                      space.status === 'available' ? 'bg-green-500' :
+                      'bg-gray-500'
+                    }`}></div>
+                    <span className={`px-2 py-1 rounded-full text-xs font-medium ${
+                      space.status === 'scheduled' ? 'bg-yellow-100 text-yellow-800' :
+                      space.status === 'available' ? 'bg-green-100 text-green-800' :
+                      'bg-gray-100 text-gray-800'
+                    }`}>
+                      {space.status}
+                    </span>
+                  </div>
+                </div>
+                <p className="text-sm text-gray-600 mb-2">{space.address}</p>
+                <div className="flex items-center justify-between text-sm">
+                  <span className="text-gray-500">Capacity: {space.capacity || 1} truck(s)</span>
+                  <span className="text-gray-500">
+                    Updated: {space.lastUpdated.toLocaleTimeString()}
+                  </span>
+                </div>
+                {space.features.length > 0 && (
+                  <div className="mt-2">
+                    <div className="flex flex-wrap gap-1">
+                      {space.features.map((feature, index) => (
+                        <span key={index} className="px-2 py-1 bg-gray-100 text-gray-700 rounded text-xs">
+                          {feature}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Real-time Collection Routes */}
       <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-        <h3 className="text-lg font-semibold text-gray-900 mb-4">Today's Collection Routes</h3>
+        <h3 className="text-lg font-semibold text-gray-900 mb-4">Real-time Collection Routes</h3>
         <div className="space-y-4">
           {collectionRoutes.map((route) => (
             <div key={route.id} className="p-4 border border-gray-200 rounded-lg">
@@ -224,6 +315,16 @@ const WasteCollectionTab: React.FC<WasteCollectionTabProps> = ({ spaces }) => {
                   <div>
                     <h4 className="font-medium text-gray-900">{route.name}</h4>
                     <p className="text-sm text-gray-600">{route.area}</p>
+                    <div className="flex items-center space-x-1 mt-1">
+                      <div className={`w-2 h-2 rounded-full ${
+                        route.status === 'in_progress' ? 'bg-blue-500 animate-pulse' :
+                        route.status === 'completed' ? 'bg-green-500' :
+                        'bg-yellow-500'
+                      }`}></div>
+                      <span className="text-xs text-gray-500">
+                        Next: {route.nextStop}
+                      </span>
+                    </div>
                   </div>
                 </div>
                 <div className="flex items-center space-x-3">
@@ -242,7 +343,11 @@ const WasteCollectionTab: React.FC<WasteCollectionTabProps> = ({ spaces }) => {
                   <div className="flex items-center space-x-2 mt-1">
                     <div className="flex-1 bg-gray-200 rounded-full h-2">
                       <div 
-                        className="bg-blue-600 h-2 rounded-full" 
+                        className={`h-2 rounded-full ${
+                          route.status === 'completed' ? 'bg-green-600' :
+                          route.status === 'in_progress' ? 'bg-blue-600' :
+                          'bg-yellow-600'
+                        }`}
                         style={{ width: `${route.progress}%` }}
                       ></div>
                     </div>
@@ -273,77 +378,54 @@ const WasteCollectionTab: React.FC<WasteCollectionTabProps> = ({ spaces }) => {
                   </div>
                 </div>
               </div>
+
+              {route.status === 'in_progress' && (
+                <div className="mt-3 p-2 bg-blue-50 border border-blue-200 rounded">
+                  <div className="flex items-center space-x-2 text-sm text-blue-700">
+                    <div className="w-2 h-2 bg-blue-500 rounded-full animate-pulse"></div>
+                    <span>Vehicle currently at: {route.nextStop}</span>
+                  </div>
+                </div>
+              )}
             </div>
           ))}
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Weekly Schedule */}
-        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-          <h3 className="text-lg font-semibold text-gray-900 mb-4">Weekly Collection Schedule</h3>
-          <div className="space-y-3">
-            {scheduleData.map((day, index) => (
-              <div key={index} className="p-3 bg-gray-50 rounded-lg">
-                <div className="flex items-center justify-between mb-2">
-                  <h4 className="font-medium text-gray-900">{day.day}</h4>
-                  <div className="flex items-center space-x-2">
-                    <Truck className="h-4 w-4 text-gray-600" />
-                    <span className="text-sm text-gray-600">{day.vehicles} vehicles</span>
-                  </div>
-                </div>
-                <div className="text-sm text-gray-600 mb-2">
-                  Routes: {day.routes.join(', ')}
-                </div>
-                <div className="flex flex-wrap gap-1">
-                  {day.wasteTypes.map((type, typeIndex) => (
-                    <span key={typeIndex} className={`px-2 py-1 rounded text-xs font-medium ${getWasteTypeColor(type)}`}>
-                      {type}
-                    </span>
-                  ))}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        {/* Collection Points */}
-        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-          <h3 className="text-lg font-semibold text-gray-900 mb-4">Collection Points</h3>
-          <div className="space-y-3">
-            {wasteSpaces.map((space) => (
-              <div key={space.id} className="p-3 border border-gray-200 rounded-lg">
-                <div className="flex items-center justify-between mb-2">
-                  <h4 className="font-medium text-gray-900">{space.location}</h4>
-                  <span className={`px-2 py-1 rounded-full text-xs font-medium ${
-                    space.status === 'scheduled' ? 'bg-yellow-100 text-yellow-800' :
-                    space.status === 'available' ? 'bg-green-100 text-green-800' :
-                    'bg-gray-100 text-gray-800'
-                  }`}>
-                    {space.status}
+      {/* Weekly Schedule */}
+      <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+        <h3 className="text-lg font-semibold text-gray-900 mb-4">Weekly Collection Schedule</h3>
+        <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
+          {scheduleData.map((day, index) => (
+            <div key={index} className="p-3 bg-gray-50 rounded-lg">
+              <div className="flex items-center justify-between mb-2">
+                <h4 className="font-medium text-gray-900">{day.day}</h4>
+                <div className="flex items-center space-x-2">
+                  <div className={`w-2 h-2 rounded-full ${
+                    day.status === 'active' ? 'bg-green-500 animate-pulse' :
+                    'bg-gray-400'
+                  }`}></div>
+                  <span className={`px-2 py-1 rounded-full text-xs font-medium ${getStatusColor(day.status)}`}>
+                    {day.status}
                   </span>
                 </div>
-                <p className="text-sm text-gray-600 mb-2">{space.address}</p>
-                <div className="flex items-center justify-between text-sm">
-                  <span className="text-gray-500">Capacity: {space.capacity || 1} truck(s)</span>
-                  <span className="text-gray-500">
-                    Last updated: {space.lastUpdated.toLocaleTimeString()}
-                  </span>
-                </div>
-                {space.features.length > 0 && (
-                  <div className="mt-2">
-                    <div className="flex flex-wrap gap-1">
-                      {space.features.map((feature, index) => (
-                        <span key={index} className="px-2 py-1 bg-gray-100 text-gray-700 rounded text-xs">
-                          {feature}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                )}
               </div>
-            ))}
-          </div>
+              <div className="flex items-center space-x-2 mb-2">
+                <Truck className="h-4 w-4 text-gray-600" />
+                <span className="text-sm text-gray-600">{day.vehicles} vehicles</span>
+              </div>
+              <div className="text-sm text-gray-600 mb-2">
+                Routes: {day.routes.join(', ')}
+              </div>
+              <div className="flex flex-wrap gap-1">
+                {day.wasteTypes.map((type, typeIndex) => (
+                  <span key={typeIndex} className={`px-2 py-1 rounded text-xs font-medium ${getWasteTypeColor(type)}`}>
+                    {type}
+                  </span>
+                ))}
+              </div>
+            </div>
+          ))}
         </div>
       </div>
 

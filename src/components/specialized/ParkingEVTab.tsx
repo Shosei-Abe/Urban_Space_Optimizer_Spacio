@@ -34,10 +34,10 @@ const ParkingEVTab: React.FC<ParkingEVTabProps> = ({ spaces }) => {
   };
 
   const chargingStations = [
-    { name: 'Tesla Supercharger', type: 'DC Fast', power: '250kW', available: 8, total: 12 },
-    { name: 'ChargePoint', type: 'Level 2', power: '7.2kW', available: 15, total: 20 },
-    { name: 'Electrify America', type: 'DC Fast', power: '150kW', available: 4, total: 6 },
-    { name: 'EVgo', type: 'DC Fast', power: '100kW', available: 6, total: 8 },
+    { name: 'Tesla Supercharger', type: 'DC Fast', power: '250kW', available: 8, total: 12, status: 'active' },
+    { name: 'ChargePoint', type: 'Level 2', power: '7.2kW', available: 15, total: 20, status: 'active' },
+    { name: 'Electrify America', type: 'DC Fast', power: '150kW', available: 4, total: 6, status: 'active' },
+    { name: 'EVgo', type: 'DC Fast', power: '100kW', available: 6, total: 8, status: 'active' },
   ];
 
   return (
@@ -102,6 +102,10 @@ const ParkingEVTab: React.FC<ParkingEVTabProps> = ({ spaces }) => {
             <div>
               <p className="text-sm font-medium text-gray-600">Available Now</p>
               <p className="text-3xl font-bold text-blue-600 mt-2">{stats.available}</p>
+              <div className="flex items-center space-x-1 mt-1">
+                <div className="w-2 h-2 bg-blue-500 rounded-full animate-pulse"></div>
+                <span className="text-xs text-blue-600">Live</span>
+              </div>
             </div>
             <MapPin className="h-8 w-8 text-blue-600" />
           </div>
@@ -132,8 +136,12 @@ const ParkingEVTab: React.FC<ParkingEVTabProps> = ({ spaces }) => {
         {/* Map */}
         <div className="lg:col-span-2 bg-white rounded-xl shadow-sm border border-gray-200 p-6">
           <div className="flex items-center justify-between mb-4">
-            <h3 className="text-lg font-semibold text-gray-900">EV Charging Map</h3>
+            <h3 className="text-lg font-semibold text-gray-900">Real-time EV Charging Map</h3>
             <div className="flex items-center space-x-2">
+              <div className="flex items-center space-x-1">
+                <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
+                <span className="text-xs text-green-600 font-medium">Live Availability</span>
+              </div>
               <button className="flex items-center space-x-2 px-3 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors">
                 <Navigation className="h-4 w-4" />
                 <span>Navigate to Charger</span>
@@ -170,15 +178,18 @@ const ParkingEVTab: React.FC<ParkingEVTabProps> = ({ spaces }) => {
         </div>
       </div>
 
-      {/* Charging Networks */}
+      {/* Real-time Charging Networks */}
       <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-        <h3 className="text-lg font-semibold text-gray-900 mb-4">Nearby Charging Networks</h3>
+        <h3 className="text-lg font-semibold text-gray-900 mb-4">Real-time Charging Networks</h3>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           {chargingStations.map((station, index) => (
             <div key={index} className="p-4 bg-green-50 border border-green-200 rounded-lg">
               <div className="flex items-center justify-between mb-2">
                 <h4 className="font-medium text-green-900">{station.name}</h4>
-                <Zap className="h-5 w-5 text-green-600" />
+                <div className="flex items-center space-x-1">
+                  <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
+                  <Zap className="h-4 w-4 text-green-600" />
+                </div>
               </div>
               <p className="text-sm text-green-700 mb-1">{station.type} • {station.power}</p>
               <div className="flex items-center justify-between">
@@ -191,6 +202,58 @@ const ParkingEVTab: React.FC<ParkingEVTabProps> = ({ spaces }) => {
                     style={{ width: `${(station.available / station.total) * 100}%` }}
                   ></div>
                 </div>
+              </div>
+              <div className="mt-2 text-xs text-green-600">
+                Last updated: {new Date().toLocaleTimeString()}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Real-time EV Spots List */}
+      <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+        <h3 className="text-lg font-semibold text-gray-900 mb-4">Real-time EV Charging Spots</h3>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {filteredSpaces.map((space) => (
+            <div
+              key={space.id}
+              onClick={() => setSelectedSpace(space)}
+              className="p-4 border border-gray-200 rounded-lg hover:border-green-300 cursor-pointer transition-colors"
+            >
+              <div className="flex items-center justify-between mb-2">
+                <h4 className="font-medium text-gray-900">{space.location}</h4>
+                <div className="flex items-center space-x-2">
+                  <div className={`w-3 h-3 rounded-full ${
+                    space.status === 'available' ? 'bg-green-500 animate-pulse' :
+                    space.status === 'occupied' ? 'bg-red-500' :
+                    'bg-yellow-500'
+                  }`}></div>
+                  <span className={`text-xs font-medium ${
+                    space.status === 'available' ? 'text-green-600' :
+                    space.status === 'occupied' ? 'text-red-600' :
+                    'text-yellow-600'
+                  }`}>
+                    {space.status.toUpperCase()}
+                  </span>
+                </div>
+              </div>
+              <p className="text-sm text-gray-600 mb-2">{space.address}</p>
+              <div className="flex items-center justify-between text-sm mb-2">
+                <span className="text-gray-500">Max: {space.maxDuration} min</span>
+                <span className="text-green-600 font-medium">
+                  {space.price === 0 ? 'Free' : `$${space.price}/hour`}
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-1">
+                {space.features.filter(f => f.includes('Charging') || f.includes('Fast')).map((feature, index) => (
+                  <span key={index} className="px-2 py-1 bg-green-100 text-green-700 rounded text-xs">
+                    ⚡ {feature}
+                  </span>
+                ))}
+              </div>
+              <div className="mt-2 text-xs text-gray-500">
+                Updated: {space.lastUpdated.toLocaleTimeString()}
               </div>
             </div>
           ))}

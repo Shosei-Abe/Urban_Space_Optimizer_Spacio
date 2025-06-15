@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Bike, MapPin, Shield, Zap, Clock, Users, Wrench, Navigation, Battery } from 'lucide-react';
 import { CurbsideSpace } from '../../types';
 import SpaceCard from '../SpaceCard';
+import GoogleMapComponent from '../maps/GoogleMapComponent';
 
 interface CyclingTabProps {
   spaces: CurbsideSpace[];
@@ -33,7 +34,12 @@ const CyclingTab: React.FC<CyclingTabProps> = ({ spaces }) => {
       available: 15,
       total: 20,
       type: 'Standard',
-      status: 'active'
+      status: 'active',
+      realTimeData: {
+        lastUpdated: new Date(),
+        batteryLevels: [85, 92, 78, 88, 95],
+        maintenanceNeeded: 2
+      }
     },
     {
       name: 'University Campus',
@@ -41,7 +47,12 @@ const CyclingTab: React.FC<CyclingTabProps> = ({ spaces }) => {
       available: 8,
       total: 15,
       type: 'Electric',
-      status: 'active'
+      status: 'active',
+      realTimeData: {
+        lastUpdated: new Date(),
+        batteryLevels: [45, 67, 89, 92, 78, 85, 91],
+        maintenanceNeeded: 1
+      }
     },
     {
       name: 'Downtown Central',
@@ -49,7 +60,12 @@ const CyclingTab: React.FC<CyclingTabProps> = ({ spaces }) => {
       available: 12,
       total: 18,
       type: 'Mixed',
-      status: 'active'
+      status: 'active',
+      realTimeData: {
+        lastUpdated: new Date(),
+        batteryLevels: [88, 76, 92, 85, 79, 91, 87, 83, 90, 77, 85, 89],
+        maintenanceNeeded: 0
+      }
     },
   ];
 
@@ -59,21 +75,36 @@ const CyclingTab: React.FC<CyclingTabProps> = ({ spaces }) => {
       distance: '5.2 km',
       difficulty: 'Easy',
       type: 'Recreational',
-      features: ['Scenic Views', 'Protected Lane', 'Rest Areas']
+      features: ['Scenic Views', 'Protected Lane', 'Rest Areas'],
+      realTimeConditions: {
+        congestion: 'Low',
+        weather: 'Clear',
+        maintenance: 'Good'
+      }
     },
     {
       name: 'University Connector',
       distance: '3.8 km',
       difficulty: 'Medium',
       type: 'Commuter',
-      features: ['Bike Signals', 'Dedicated Lane', 'Bike Parking']
+      features: ['Bike Signals', 'Dedicated Lane', 'Bike Parking'],
+      realTimeConditions: {
+        congestion: 'Medium',
+        weather: 'Clear',
+        maintenance: 'Good'
+      }
     },
     {
       name: 'Business District Loop',
       distance: '2.1 km',
       difficulty: 'Easy',
       type: 'Urban',
-      features: ['Protected Intersection', 'Bike Share', 'Repair Stations']
+      features: ['Protected Intersection', 'Bike Share', 'Repair Stations'],
+      realTimeConditions: {
+        congestion: 'High',
+        weather: 'Clear',
+        maintenance: 'Fair'
+      }
     },
   ];
 
@@ -118,6 +149,15 @@ const CyclingTab: React.FC<CyclingTabProps> = ({ spaces }) => {
       case 'Standard': return 'text-blue-600 bg-blue-100';
       case 'Electric': return 'text-green-600 bg-green-100';
       case 'Mixed': return 'text-purple-600 bg-purple-100';
+      default: return 'text-gray-600 bg-gray-100';
+    }
+  };
+
+  const getCongestionColor = (congestion: string) => {
+    switch (congestion) {
+      case 'Low': return 'text-green-600 bg-green-100';
+      case 'Medium': return 'text-yellow-600 bg-yellow-100';
+      case 'High': return 'text-red-600 bg-red-100';
       default: return 'text-gray-600 bg-gray-100';
     }
   };
@@ -174,6 +214,10 @@ const CyclingTab: React.FC<CyclingTabProps> = ({ spaces }) => {
             <div>
               <p className="text-sm font-medium text-gray-600">Available Spots</p>
               <p className="text-3xl font-bold text-blue-600 mt-2">{stats.available}</p>
+              <div className="flex items-center space-x-1 mt-1">
+                <div className="w-2 h-2 bg-blue-500 rounded-full animate-pulse"></div>
+                <span className="text-xs text-blue-600">Live</span>
+              </div>
             </div>
             <MapPin className="h-8 w-8 text-blue-600" />
           </div>
@@ -200,38 +244,25 @@ const CyclingTab: React.FC<CyclingTabProps> = ({ spaces }) => {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {/* Bike Share Stations */}
-        <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-          <h3 className="text-lg font-semibold text-gray-900 mb-4">Bike Share Stations</h3>
-          <div className="space-y-4">
-            {bikeShareStations.map((station, index) => (
-              <div key={index} className="flex items-center justify-between p-4 bg-green-50 border border-green-200 rounded-lg">
-                <div className="flex items-center space-x-3">
-                  <Bike className="h-6 w-6 text-green-600" />
-                  <div>
-                    <h4 className="font-medium text-green-900">{station.name}</h4>
-                    <p className="text-sm text-green-700">{station.location}</p>
-                  </div>
-                </div>
-                <div className="flex items-center space-x-4">
-                  <span className={`px-2 py-1 rounded-full text-xs font-medium ${getTypeColor(station.type)}`}>
-                    {station.type}
-                  </span>
-                  <div className="text-right">
-                    <p className="text-sm font-medium text-green-900">
-                      {station.available}/{station.total} available
-                    </p>
-                    <div className="w-16 bg-green-200 rounded-full h-2 mt-1">
-                      <div 
-                        className="bg-green-600 h-2 rounded-full" 
-                        style={{ width: `${(station.available / station.total) * 100}%` }}
-                      ></div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            ))}
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        {/* Map */}
+        <div className="lg:col-span-2 bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+          <div className="flex items-center justify-between mb-4">
+            <h3 className="text-lg font-semibold text-gray-900">Real-time Cycling Map</h3>
+            <div className="flex items-center space-x-1">
+              <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
+              <span className="text-xs text-green-600 font-medium">Live Updates</span>
+            </div>
+          </div>
+          
+          <div className="h-96">
+            <GoogleMapComponent
+              spaces={filteredSpaces}
+              onSpaceSelect={setSelectedSpace}
+              selectedSpace={selectedSpace}
+              filterType="cycling"
+              showRouting={true}
+            />
           </div>
         </div>
 
@@ -252,9 +283,61 @@ const CyclingTab: React.FC<CyclingTabProps> = ({ spaces }) => {
         </div>
       </div>
 
-      {/* Cycling Routes */}
+      {/* Real-time Bike Share Stations */}
       <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-        <h3 className="text-lg font-semibold text-gray-900 mb-4">Popular Cycling Routes</h3>
+        <h3 className="text-lg font-semibold text-gray-900 mb-4">Real-time Bike Share Stations</h3>
+        <div className="space-y-4">
+          {bikeShareStations.map((station, index) => (
+            <div key={index} className="flex items-center justify-between p-4 bg-green-50 border border-green-200 rounded-lg">
+              <div className="flex items-center space-x-3">
+                <Bike className="h-6 w-6 text-green-600" />
+                <div>
+                  <h4 className="font-medium text-green-900">{station.name}</h4>
+                  <p className="text-sm text-green-700">{station.location}</p>
+                  <div className="flex items-center space-x-2 mt-1">
+                    <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
+                    <span className="text-xs text-green-600">
+                      Updated: {station.realTimeData.lastUpdated.toLocaleTimeString()}
+                    </span>
+                  </div>
+                </div>
+              </div>
+              <div className="flex items-center space-x-6">
+                <div className="text-center">
+                  <span className={`px-2 py-1 rounded-full text-xs font-medium ${getTypeColor(station.type)}`}>
+                    {station.type}
+                  </span>
+                  {station.realTimeData.maintenanceNeeded > 0 && (
+                    <p className="text-xs text-orange-600 mt-1">
+                      {station.realTimeData.maintenanceNeeded} need maintenance
+                    </p>
+                  )}
+                </div>
+                <div className="text-right">
+                  <p className="text-sm font-medium text-green-900">
+                    {station.available}/{station.total} available
+                  </p>
+                  <div className="w-16 bg-green-200 rounded-full h-2 mt-1">
+                    <div 
+                      className="bg-green-600 h-2 rounded-full" 
+                      style={{ width: `${(station.available / station.total) * 100}%` }}
+                    ></div>
+                  </div>
+                  {station.type === 'Electric' || station.type === 'Mixed' && (
+                    <p className="text-xs text-green-600 mt-1">
+                      Avg. battery: {Math.round(station.realTimeData.batteryLevels.reduce((a, b) => a + b, 0) / station.realTimeData.batteryLevels.length)}%
+                    </p>
+                  )}
+                </div>
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Real-time Cycling Routes */}
+      <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+        <h3 className="text-lg font-semibold text-gray-900 mb-4">Real-time Cycling Routes</h3>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           {cyclingRoutes.map((route, index) => (
             <div key={index} className="p-4 border border-gray-200 rounded-lg hover:border-green-300 transition-colors">
@@ -270,12 +353,96 @@ const CyclingTab: React.FC<CyclingTabProps> = ({ spaces }) => {
                   {route.type}
                 </span>
               </div>
+              
+              {/* Real-time Conditions */}
+              <div className="mb-3 p-2 bg-gray-50 rounded">
+                <h5 className="text-xs font-medium text-gray-700 mb-2">Current Conditions</h5>
+                <div className="grid grid-cols-3 gap-2 text-xs">
+                  <div className="text-center">
+                    <span className={`px-1 py-0.5 rounded text-xs ${getCongestionColor(route.realTimeConditions.congestion)}`}>
+                      {route.realTimeConditions.congestion}
+                    </span>
+                    <p className="text-gray-500 mt-1">Traffic</p>
+                  </div>
+                  <div className="text-center">
+                    <span className="px-1 py-0.5 bg-blue-100 text-blue-800 rounded text-xs">
+                      {route.realTimeConditions.weather}
+                    </span>
+                    <p className="text-gray-500 mt-1">Weather</p>
+                  </div>
+                  <div className="text-center">
+                    <span className="px-1 py-0.5 bg-green-100 text-green-800 rounded text-xs">
+                      {route.realTimeConditions.maintenance}
+                    </span>
+                    <p className="text-gray-500 mt-1">Condition</p>
+                  </div>
+                </div>
+              </div>
+
               <div className="space-y-1">
                 {route.features.map((feature, featureIndex) => (
                   <span key={featureIndex} className="inline-block px-2 py-1 bg-green-100 text-green-700 rounded text-xs mr-1 mb-1">
                     {feature}
                   </span>
                 ))}
+              </div>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Real-time Cycling Facilities List */}
+      <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+        <h3 className="text-lg font-semibold text-gray-900 mb-4">Real-time Cycling Facilities</h3>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {filteredSpaces.map((space) => (
+            <div
+              key={space.id}
+              onClick={() => setSelectedSpace(space)}
+              className="p-4 border border-gray-200 rounded-lg hover:border-green-300 cursor-pointer transition-colors"
+            >
+              <div className="flex items-center justify-between mb-2">
+                <h4 className="font-medium text-gray-900">{space.location}</h4>
+                <div className="flex items-center space-x-2">
+                  <div className={`w-3 h-3 rounded-full ${
+                    space.status === 'available' ? 'bg-green-500 animate-pulse' :
+                    space.status === 'occupied' ? 'bg-red-500' :
+                    'bg-gray-500'
+                  }`}></div>
+                  <span className={`text-xs font-medium ${
+                    space.status === 'available' ? 'text-green-600' :
+                    space.status === 'occupied' ? 'text-red-600' :
+                    'text-gray-600'
+                  }`}>
+                    {space.status}
+                  </span>
+                </div>
+              </div>
+              <p className="text-sm text-gray-600 mb-2">{space.address}</p>
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-gray-500">Capacity: {space.capacity || 1}</span>
+                <span className="text-green-600 font-medium">
+                  {space.price === 0 ? 'Free' : `$${space.price}/hour`}
+                </span>
+              </div>
+              {space.features.length > 0 && (
+                <div className="mt-2">
+                  <div className="flex flex-wrap gap-1">
+                    {space.features.slice(0, 2).map((feature, index) => (
+                      <span key={index} className="px-2 py-1 bg-green-100 text-green-700 rounded text-xs">
+                        {feature}
+                      </span>
+                    ))}
+                    {space.features.length > 2 && (
+                      <span className="px-2 py-1 bg-gray-100 text-gray-600 rounded text-xs">
+                        +{space.features.length - 2} more
+                      </span>
+                    )}
+                  </div>
+                </div>
+              )}
+              <div className="mt-2 text-xs text-gray-500">
+                Updated: {space.lastUpdated.toLocaleTimeString()}
               </div>
             </div>
           ))}
@@ -326,54 +493,6 @@ const CyclingTab: React.FC<CyclingTabProps> = ({ spaces }) => {
               <p className="text-sm text-purple-700">Find bike repair tools</p>
             </div>
           </button>
-        </div>
-      </div>
-
-      {/* Cycling Facilities List */}
-      <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-        <h3 className="text-lg font-semibold text-gray-900 mb-4">Cycling Facilities</h3>
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filteredSpaces.map((space) => (
-            <div
-              key={space.id}
-              onClick={() => setSelectedSpace(space)}
-              className="p-4 border border-gray-200 rounded-lg hover:border-green-300 cursor-pointer transition-colors"
-            >
-              <div className="flex items-center justify-between mb-2">
-                <h4 className="font-medium text-gray-900">{space.location}</h4>
-                <span className={`px-2 py-1 rounded-full text-xs font-medium ${
-                  space.status === 'available' ? 'bg-green-100 text-green-800' :
-                  space.status === 'occupied' ? 'bg-red-100 text-red-800' :
-                  'bg-gray-100 text-gray-800'
-                }`}>
-                  {space.status}
-                </span>
-              </div>
-              <p className="text-sm text-gray-600 mb-2">{space.address}</p>
-              <div className="flex items-center justify-between text-sm">
-                <span className="text-gray-500">Capacity: {space.capacity || 1}</span>
-                <span className="text-green-600 font-medium">
-                  {space.price === 0 ? 'Free' : `$${space.price}/hour`}
-                </span>
-              </div>
-              {space.features.length > 0 && (
-                <div className="mt-2">
-                  <div className="flex flex-wrap gap-1">
-                    {space.features.slice(0, 2).map((feature, index) => (
-                      <span key={index} className="px-2 py-1 bg-green-100 text-green-700 rounded text-xs">
-                        {feature}
-                      </span>
-                    ))}
-                    {space.features.length > 2 && (
-                      <span className="px-2 py-1 bg-gray-100 text-gray-600 rounded text-xs">
-                        +{space.features.length - 2} more
-                      </span>
-                    )}
-                  </div>
-                </div>
-              )}
-            </div>
-          ))}
         </div>
       </div>
     </div>

@@ -76,7 +76,7 @@ const ParkingTab: React.FC<ParkingTabProps> = ({ spaces }) => {
           >
             <option value="all">All Durations</option>
             <option value="short">Short-term (≤2h)</option>
-            <option value="long">Long-term (&gt;2h)</option>
+            <option value="long">Long-term ({'>'}2h)</option>
           </select>
         </div>
       </div>
@@ -98,6 +98,10 @@ const ParkingTab: React.FC<ParkingTabProps> = ({ spaces }) => {
             <div>
               <p className="text-sm font-medium text-gray-600">Available Now</p>
               <p className="text-3xl font-bold text-green-600 mt-2">{stats.available}</p>
+              <div className="flex items-center space-x-1 mt-1">
+                <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
+                <span className="text-xs text-green-600">Live</span>
+              </div>
             </div>
             <MapPin className="h-8 w-8 text-green-600" />
           </div>
@@ -130,8 +134,12 @@ const ParkingTab: React.FC<ParkingTabProps> = ({ spaces }) => {
         {/* Map */}
         <div className="lg:col-span-2 bg-white rounded-xl shadow-sm border border-gray-200 p-6">
           <div className="flex items-center justify-between mb-4">
-            <h3 className="text-lg font-semibold text-gray-900">Parking Map</h3>
+            <h3 className="text-lg font-semibold text-gray-900">Real-time Parking Map</h3>
             <div className="flex items-center space-x-2">
+              <div className="flex items-center space-x-1">
+                <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
+                <span className="text-xs text-green-600 font-medium">Live Updates</span>
+              </div>
               <button className="flex items-center space-x-2 px-3 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors">
                 <Navigation className="h-4 w-4" />
                 <span>Navigate</span>
@@ -164,6 +172,52 @@ const ParkingTab: React.FC<ParkingTabProps> = ({ spaces }) => {
               </p>
             </div>
           )}
+        </div>
+      </div>
+
+      {/* Real-time Availability List */}
+      <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+        <h3 className="text-lg font-semibold text-gray-900 mb-4">Real-time Availability</h3>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {filteredSpaces.slice(0, 6).map((space) => (
+            <div
+              key={space.id}
+              onClick={() => setSelectedSpace(space)}
+              className="p-4 border border-gray-200 rounded-lg hover:border-blue-300 cursor-pointer transition-colors"
+            >
+              <div className="flex items-center justify-between mb-2">
+                <h4 className="font-medium text-gray-900">{space.location}</h4>
+                <div className="flex items-center space-x-2">
+                  <div className={`w-3 h-3 rounded-full ${
+                    space.status === 'available' ? 'bg-green-500 animate-pulse' :
+                    space.status === 'occupied' ? 'bg-red-500' :
+                    'bg-yellow-500'
+                  }`}></div>
+                  <span className={`text-xs font-medium ${
+                    space.status === 'available' ? 'text-green-600' :
+                    space.status === 'occupied' ? 'text-red-600' :
+                    'text-yellow-600'
+                  }`}>
+                    {space.status.toUpperCase()}
+                  </span>
+                </div>
+              </div>
+              <p className="text-sm text-gray-600 mb-2">{space.address}</p>
+              <div className="flex items-center justify-between text-sm">
+                <span className="text-gray-500">Max: {space.maxDuration} min</span>
+                <span className="text-blue-600 font-medium">
+                  {space.price === 0 ? 'Free' : `$${space.price}/hour`}
+                </span>
+              </div>
+              {space.features.includes('EV Charging') && (
+                <div className="mt-2">
+                  <span className="px-2 py-1 bg-green-100 text-green-700 rounded text-xs">
+                    ⚡ EV Charging
+                  </span>
+                </div>
+              )}
+            </div>
+          ))}
         </div>
       </div>
 
