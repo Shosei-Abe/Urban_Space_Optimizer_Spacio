@@ -1,7 +1,5 @@
 // Enode API integration for EV charger and battery information
-const ENODE_API_BASE = 'https://enode-api.sandbox.enode.io';
-const ENODE_CLIENT_ID = 'd3839949-5c64-45e7-9362-4cbdc13ba8d7';
-const ENODE_CLIENT_SECRET = '20beb055fa78f6b2051e02d18499b60c7c1a0665';
+// Now uses Supabase Edge Function proxy for secure API access
 
 export interface EnodeVehicle {
   id: string;
@@ -91,86 +89,49 @@ export interface EnodeUser {
 }
 
 class EnodeAPI {
-  private clientId: string;
-  private clientSecret: string;
   private baseUrl: string;
-  private accessToken: string | null = null;
-  private tokenExpiry: number = 0;
 
   constructor() {
-    this.clientId = ENODE_CLIENT_ID;
-    this.clientSecret = ENODE_CLIENT_SECRET;
-    this.baseUrl = ENODE_API_BASE;
+    this.baseUrl = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/enode-proxy`;
   }
 
-  private async getAccessToken(): Promise<string> {
-    if (this.accessToken && Date.now() < this.tokenExpiry) {
-      return this.accessToken;
-    }
+  private async makeProxyRequest(action: string, params: any = {}): Promise<any> {
+    const headers = {
+      'Authorization': `Bearer ${import.meta.env.VITE_SUPABASE_ANON_KEY}`,
+      'Content-Type': 'application/json',
+    };
 
-    try {
-      const response = await fetch(`${this.baseUrl}/oauth2/token`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/x-www-form-urlencoded',
-        },
-        body: new URLSearchParams({
-          grant_type: 'client_credentials',
-          client_id: this.clientId,
-          client_secret: this.clientSecret,
-        }),
-      });
-
-      if (!response.ok) {
-        throw new Error(`Token request failed: ${response.status}`);
-      }
-
-      const data = await response.json();
-      this.accessToken = data.access_token;
-      this.tokenExpiry = Date.now() + (data.expires_in * 1000) - 60000; // 1 minute buffer
-
-      return this.accessToken;
-    } catch (error) {
-      console.error('Error getting Enode access token:', error);
-      throw error;
-    }
-  }
-
-  private async makeRequest(endpoint: string, options: RequestInit = {}): Promise<any> {
-    const token = await this.getAccessToken();
-    
-    const response = await fetch(`${this.baseUrl}${endpoint}`, {
-      ...options,
-      headers: {
-        'Authorization': `Bearer ${token}`,
-        'Content-Type': 'application/json',
-        ...options.headers,
-      },
+    const response = await fetch(this.baseUrl, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({ action, ...params }),
     });
 
     if (!response.ok) {
-      throw new Error(`Enode API request failed: ${response.status} ${response.statusText}`);
+      throw new Error(`Enode proxy request failed: ${response.status} ${response.statusText}`);
     }
 
-    return response.json();
+    const result = await response.json();
+    
+    if (!result.success) {
+      if (result.useMockData) {
+        throw new Error('API_UNAVAILABLE');
+      }
+      throw new Error(result.error || 'Unknown error');
+    }
+
+    return result.data;
   }
 
   async getUser(userId: string): Promise<EnodeUser> {
     try {
-      const userData = await this.makeRequest(`/users/${userId}`);
-      const vehicles = await this.getUserVehicles(userId);
-      const chargers = await this.getUserChargers(userId);
-
+      const userData = await this.makeProxyRequest('getUser', { userId });
       return {
         id: userData.id,
         email: userData.email,
-        vehicles,
-        chargers,
-        preferences: userData.preferences || {
-          units: 'metric',
-          currency: 'USD',
-          timezone: 'UTC',
-        },
+        vehicles: userData.vehicles.map((vehicle: any) => this.transformVehicleData(vehicle)),
+        chargers: userData.chargers.map((charger: any) => this.transformChargerData(charger)),
+        preferences: userData.preferences,
       };
     } catch (error) {
       console.error('Error fetching user data:', error);
@@ -180,8 +141,8 @@ class EnodeAPI {
 
   async getUserVehicles(userId: string): Promise<EnodeVehicle[]> {
     try {
-      const response = await this.makeRequest(`/users/${userId}/vehicles`);
-      return response.data.map((vehicle: any) => this.transformVehicleData(vehicle));
+      const vehicles = await this.makeProxyRequest('getUserVehicles', { userId });
+      return vehicles.map((vehicle: any) => this.transformVehicleData(vehicle));
     } catch (error) {
       console.error('Error fetching user vehicles:', error);
       return [];
@@ -190,8 +151,8 @@ class EnodeAPI {
 
   async getUserChargers(userId: string): Promise<EnodeCharger[]> {
     try {
-      const response = await this.makeRequest(`/users/${userId}/chargers`);
-      return response.data.map((charger: any) => this.transformChargerData(charger));
+      const chargers = await this.makeProxyRequest('getUserChargers', { userId });
+      return chargers.map((charger: any) => this.transformChargerData(charger));
     } catch (error) {
       console.error('Error fetching user chargers:', error);
       return [];
@@ -200,45 +161,16 @@ class EnodeAPI {
 
   async getVehicleBattery(vehicleId: string): Promise<EnodeVehicle['battery']> {
     try {
-      const response = await this.makeRequest(`/vehicles/${vehicleId}/battery`);
-      return {
-        level: response.level,
-        range: response.range,
-        isCharging: response.isCharging,
-        isPluggedIn: response.isPluggedIn,
-        lastUpdated: response.lastUpdated,
-      };
+      return await this.makeProxyRequest('getVehicleBattery', { vehicleId });
     } catch (error) {
       console.error('Error fetching vehicle battery:', error);
       return undefined;
     }
   }
 
-  async getVehicleLocation(vehicleId: string): Promise<EnodeVehicle['location']> {
-    try {
-      const response = await this.makeRequest(`/vehicles/${vehicleId}/location`);
-      return {
-        latitude: response.latitude,
-        longitude: response.longitude,
-        lastUpdated: response.lastUpdated,
-      };
-    } catch (error) {
-      console.error('Error fetching vehicle location:', error);
-      return undefined;
-    }
-  }
-
   async getChargerStatus(chargerId: string): Promise<EnodeCharger['status']> {
     try {
-      const response = await this.makeRequest(`/chargers/${chargerId}/status`);
-      return {
-        isOnline: response.isOnline,
-        isCharging: response.isCharging,
-        isPluggedIn: response.isPluggedIn,
-        power: response.power,
-        energy: response.energy,
-        lastUpdated: response.lastUpdated,
-      };
+      return await this.makeProxyRequest('getChargerStatus', { chargerId });
     } catch (error) {
       console.error('Error fetching charger status:', error);
       throw error;
@@ -247,11 +179,7 @@ class EnodeAPI {
 
   async startCharging(chargerId: string): Promise<boolean> {
     try {
-      await this.makeRequest(`/chargers/${chargerId}/charging`, {
-        method: 'POST',
-        body: JSON.stringify({ action: 'start' }),
-      });
-      return true;
+      return await this.makeProxyRequest('startCharging', { chargerId });
     } catch (error) {
       console.error('Error starting charging:', error);
       return false;
@@ -260,11 +188,7 @@ class EnodeAPI {
 
   async stopCharging(chargerId: string): Promise<boolean> {
     try {
-      await this.makeRequest(`/chargers/${chargerId}/charging`, {
-        method: 'POST',
-        body: JSON.stringify({ action: 'stop' }),
-      });
-      return true;
+      return await this.makeProxyRequest('stopCharging', { chargerId });
     } catch (error) {
       console.error('Error stopping charging:', error);
       return false;
@@ -273,11 +197,7 @@ class EnodeAPI {
 
   async setChargingTarget(chargerId: string, targetLevel: number): Promise<boolean> {
     try {
-      await this.makeRequest(`/chargers/${chargerId}/charging/target`, {
-        method: 'POST',
-        body: JSON.stringify({ targetLevel }),
-      });
-      return true;
+      return await this.makeProxyRequest('setChargingTarget', { chargerId, targetLevel });
     } catch (error) {
       console.error('Error setting charging target:', error);
       return false;
@@ -286,19 +206,7 @@ class EnodeAPI {
 
   async getChargingSessions(userId: string, limit: number = 10): Promise<EnodeChargingSession[]> {
     try {
-      const response = await this.makeRequest(`/users/${userId}/charging-sessions?limit=${limit}`);
-      return response.data.map((session: any) => ({
-        id: session.id,
-        vehicleId: session.vehicleId,
-        chargerId: session.chargerId,
-        startTime: session.startTime,
-        endTime: session.endTime,
-        energyDelivered: session.energyDelivered,
-        cost: session.cost,
-        currency: session.currency,
-        status: session.status,
-        location: session.location,
-      }));
+      return await this.makeProxyRequest('getChargingSessions', { userId, limit });
     } catch (error) {
       console.error('Error fetching charging sessions:', error);
       return [];
@@ -311,13 +219,15 @@ class EnodeAPI {
     radius: number = 5000
   ): Promise<EnodeCharger[]> {
     try {
-      const response = await this.makeRequest(
-        `/chargers/nearby?lat=${latitude}&lng=${longitude}&radius=${radius}`
-      );
-      return response.data.map((charger: any) => this.transformChargerData(charger));
+      const chargers = await this.makeProxyRequest('findNearbyChargers', { 
+        latitude, 
+        longitude, 
+        radius 
+      });
+      return chargers.map((charger: any) => this.transformChargerData(charger));
     } catch (error) {
       console.error('Error finding nearby chargers:', error);
-      return [];
+      throw error;
     }
   }
 
@@ -450,30 +360,8 @@ class EnodeAPI {
       },
     };
   }
-}
 
-export const enodeAPI = new EnodeAPI();
-
-// Helper functions for integration with existing components
-export const getUserEVData = async (userId: string): Promise<EnodeUser> => {
-  try {
-    return await enodeAPI.getUser(userId);
-  } catch (error) {
-    console.warn('Enode API unavailable, using mock data:', error);
-    return enodeAPI.getMockUserData();
-  }
-};
-
-export const getNearbyEVChargers = async (
-  latitude: number,
-  longitude: number,
-  radius: number = 5000
-): Promise<EnodeCharger[]> => {
-  try {
-    return await enodeAPI.findNearbyChargers(latitude, longitude, radius);
-  } catch (error) {
-    console.warn('Enode API unavailable, using mock data:', error);
-    // Return mock nearby chargers
+  getMockNearbyChargers(latitude: number, longitude: number): EnodeCharger[] {
     return [
       {
         id: 'nearby-charger-1',
@@ -532,6 +420,39 @@ export const getNearbyEVChargers = async (
         },
       },
     ];
+  }
+}
+
+export const enodeAPI = new EnodeAPI();
+
+// Helper functions for integration with existing components
+export const getUserEVData = async (userId: string): Promise<EnodeUser> => {
+  try {
+    return await enodeAPI.getUser(userId);
+  } catch (error) {
+    if (error instanceof Error && error.message === 'API_UNAVAILABLE') {
+      console.warn('Enode API unavailable, using mock data');
+      return enodeAPI.getMockUserData();
+    }
+    console.warn('Enode API error, using mock data:', error);
+    return enodeAPI.getMockUserData();
+  }
+};
+
+export const getNearbyEVChargers = async (
+  latitude: number,
+  longitude: number,
+  radius: number = 5000
+): Promise<EnodeCharger[]> => {
+  try {
+    return await enodeAPI.findNearbyChargers(latitude, longitude, radius);
+  } catch (error) {
+    if (error instanceof Error && error.message === 'API_UNAVAILABLE') {
+      console.warn('Enode API unavailable, using mock data');
+      return enodeAPI.getMockNearbyChargers(latitude, longitude);
+    }
+    console.warn('Enode API error, using mock data:', error);
+    return enodeAPI.getMockNearbyChargers(latitude, longitude);
   }
 };
 
