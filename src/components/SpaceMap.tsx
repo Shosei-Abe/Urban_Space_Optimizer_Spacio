@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { MapPin, Navigation, Filter, Search } from 'lucide-react';
+import { MapPin, Navigation, Filter, Search, Car, Truck, Bike, GraduationCap, Trash2, Package } from 'lucide-react';
 import { CurbsideSpace } from '../types';
 import SpaceCard from './SpaceCard';
 
@@ -11,13 +11,15 @@ interface SpaceMapProps {
 const SpaceMap: React.FC<SpaceMapProps> = ({ spaces, onSpaceSelect }) => {
   const [selectedSpace, setSelectedSpace] = useState<CurbsideSpace | null>(null);
   const [filterType, setFilterType] = useState<string>('all');
+  const [filterStatus, setFilterStatus] = useState<string>('all');
   const [searchTerm, setSearchTerm] = useState('');
 
   const filteredSpaces = spaces.filter(space => {
     const matchesType = filterType === 'all' || space.type === filterType;
+    const matchesStatus = filterStatus === 'all' || space.status === filterStatus;
     const matchesSearch = space.location.toLowerCase().includes(searchTerm.toLowerCase()) ||
                          space.address.toLowerCase().includes(searchTerm.toLowerCase());
-    return matchesType && matchesSearch;
+    return matchesType && matchesStatus && matchesSearch;
   });
 
   const getStatusColor = (status: string) => {
@@ -26,6 +28,7 @@ const SpaceMap: React.FC<SpaceMapProps> = ({ spaces, onSpaceSelect }) => {
       case 'occupied': return 'bg-red-500';
       case 'reserved': return 'bg-yellow-500';
       case 'maintenance': return 'bg-gray-500';
+      case 'scheduled': return 'bg-blue-500';
       default: return 'bg-gray-500';
     }
   };
@@ -36,14 +39,49 @@ const SpaceMap: React.FC<SpaceMapProps> = ({ spaces, onSpaceSelect }) => {
       case 'loading': return '🚛';
       case 'pickup': return '🚕';
       case 'delivery': return '📦';
+      case 'last_mile_delivery': return '🚚';
+      case 'school_dropoff': return '🎓';
+      case 'cycling': return '🚲';
+      case 'trash_collection': return '🗑️';
       default: return '📍';
     }
   };
 
+  const spaceTypeOptions = [
+    { value: 'all', label: 'All Types', icon: MapPin },
+    { value: 'parking', label: 'Parking', icon: Car },
+    { value: 'last_mile_delivery', label: 'Last-Mile Delivery', icon: Package },
+    { value: 'school_dropoff', label: 'School Drop-off', icon: GraduationCap },
+    { value: 'cycling', label: 'Cycling', icon: Bike },
+    { value: 'trash_collection', label: 'Waste Collection', icon: Trash2 },
+    { value: 'loading', label: 'Loading', icon: Truck },
+    { value: 'pickup', label: 'Pickup', icon: Car },
+  ];
+
+  const statusOptions = [
+    { value: 'all', label: 'All Status' },
+    { value: 'available', label: 'Available' },
+    { value: 'occupied', label: 'Occupied' },
+    { value: 'reserved', label: 'Reserved' },
+    { value: 'scheduled', label: 'Scheduled' },
+    { value: 'maintenance', label: 'Maintenance' },
+  ];
+
+  const getSpaceStats = () => {
+    const total = filteredSpaces.length;
+    const available = filteredSpaces.filter(s => s.status === 'available').length;
+    const occupied = filteredSpaces.filter(s => s.status === 'occupied').length;
+    const scheduled = filteredSpaces.filter(s => s.status === 'scheduled').length;
+    
+    return { total, available, occupied, scheduled };
+  };
+
+  const stats = getSpaceStats();
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <h2 className="text-2xl font-bold text-gray-900">Interactive Space Map</h2>
+        <h2 className="text-2xl font-bold text-gray-900">Urban Space Management Map</h2>
         <div className="flex items-center space-x-4">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
@@ -60,12 +98,59 @@ const SpaceMap: React.FC<SpaceMapProps> = ({ spaces, onSpaceSelect }) => {
             onChange={(e) => setFilterType(e.target.value)}
             className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
           >
-            <option value="all">All Types</option>
-            <option value="parking">Parking</option>
-            <option value="loading">Loading</option>
-            <option value="pickup">Pickup</option>
-            <option value="delivery">Delivery</option>
+            {spaceTypeOptions.map(option => (
+              <option key={option.value} value={option.value}>{option.label}</option>
+            ))}
           </select>
+          <select
+            value={filterStatus}
+            onChange={(e) => setFilterStatus(e.target.value)}
+            className="px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+          >
+            {statusOptions.map(option => (
+              <option key={option.value} value={option.value}>{option.label}</option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      {/* Quick Stats */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm font-medium text-gray-600">Total Spaces</p>
+              <p className="text-2xl font-bold text-gray-900">{stats.total}</p>
+            </div>
+            <MapPin className="h-8 w-8 text-gray-400" />
+          </div>
+        </div>
+        <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm font-medium text-gray-600">Available</p>
+              <p className="text-2xl font-bold text-green-600">{stats.available}</p>
+            </div>
+            <div className="w-3 h-3 bg-green-500 rounded-full"></div>
+          </div>
+        </div>
+        <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm font-medium text-gray-600">Occupied</p>
+              <p className="text-2xl font-bold text-red-600">{stats.occupied}</p>
+            </div>
+            <div className="w-3 h-3 bg-red-500 rounded-full"></div>
+          </div>
+        </div>
+        <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-sm font-medium text-gray-600">Scheduled</p>
+              <p className="text-2xl font-bold text-blue-600">{stats.scheduled}</p>
+            </div>
+            <div className="w-3 h-3 bg-blue-500 rounded-full"></div>
+          </div>
         </div>
       </div>
 
@@ -101,8 +186,8 @@ const SpaceMap: React.FC<SpaceMapProps> = ({ spaces, onSpaceSelect }) => {
                     selectedSpace?.id === space.id ? 'z-20' : 'z-10'
                   }`}
                   style={{
-                    left: `${20 + (index % 4) * 20}%`,
-                    top: `${20 + Math.floor(index / 4) * 25}%`,
+                    left: `${15 + (index % 5) * 18}%`,
+                    top: `${15 + Math.floor(index / 5) * 20}%`,
                   }}
                   onClick={() => {
                     setSelectedSpace(space);
@@ -116,6 +201,11 @@ const SpaceMap: React.FC<SpaceMapProps> = ({ spaces, onSpaceSelect }) => {
                     )}
                   </div>
                   
+                  {/* Priority indicator */}
+                  {space.priority === 'emergency' && (
+                    <div className="absolute -top-1 -right-1 w-3 h-3 bg-red-600 rounded-full border-2 border-white"></div>
+                  )}
+                  
                   {/* Status pulse for available spaces */}
                   {space.status === 'available' && (
                     <div className="absolute inset-0 rounded-full bg-green-500 opacity-25 animate-ping"></div>
@@ -126,7 +216,7 @@ const SpaceMap: React.FC<SpaceMapProps> = ({ spaces, onSpaceSelect }) => {
           </div>
 
           {/* Map Legend */}
-          <div className="mt-4 flex flex-wrap gap-4 text-sm">
+          <div className="mt-4 grid grid-cols-2 md:grid-cols-3 gap-4 text-sm">
             <div className="flex items-center space-x-2">
               <div className="w-3 h-3 bg-green-500 rounded-full"></div>
               <span>Available</span>
@@ -140,8 +230,16 @@ const SpaceMap: React.FC<SpaceMapProps> = ({ spaces, onSpaceSelect }) => {
               <span>Reserved</span>
             </div>
             <div className="flex items-center space-x-2">
+              <div className="w-3 h-3 bg-blue-500 rounded-full"></div>
+              <span>Scheduled</span>
+            </div>
+            <div className="flex items-center space-x-2">
               <div className="w-3 h-3 bg-gray-500 rounded-full"></div>
               <span>Maintenance</span>
+            </div>
+            <div className="flex items-center space-x-2">
+              <div className="w-3 h-3 bg-red-600 rounded-full border border-white"></div>
+              <span>Emergency Priority</span>
             </div>
           </div>
         </div>
@@ -154,7 +252,10 @@ const SpaceMap: React.FC<SpaceMapProps> = ({ spaces, onSpaceSelect }) => {
           ) : (
             <div className="bg-gray-50 rounded-lg p-8 text-center">
               <MapPin className="h-12 w-12 text-gray-400 mx-auto mb-4" />
-              <p className="text-gray-500">Select a space on the map to view details</p>
+              <p className="text-gray-500 mb-2">Select a space on the map to view details</p>
+              <p className="text-sm text-gray-400">
+                {filteredSpaces.length} spaces match your current filters
+              </p>
             </div>
           )}
         </div>
