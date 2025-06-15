@@ -8,6 +8,7 @@ import SpaceMap from './components/SpaceMap';
 import BookingManager from './components/BookingManager';
 import SubscriptionPage from './components/subscription/SubscriptionPage';
 import SubscriptionSuccess from './components/subscription/SubscriptionSuccess';
+import HeroPage from './components/HeroPage';
 import ParkingTab from './components/specialized/ParkingTab';
 import ParkingEVTab from './components/specialized/ParkingEVTab';
 import CongestionTab from './components/specialized/CongestionTab';
@@ -25,18 +26,26 @@ function App() {
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('dashboard');
   const [selectedSpace, setSelectedSpace] = useState<CurbsideSpace | null>(null);
-  const [currentView, setCurrentView] = useState<'main' | 'subscription' | 'success'>('main');
+  const [currentView, setCurrentView] = useState<'hero' | 'main' | 'subscription' | 'success'>('hero');
 
   useEffect(() => {
     // Check initial auth state
     supabase.auth.getSession().then(({ data: { session } }) => {
       setUser(session?.user ?? null);
+      if (session?.user) {
+        setCurrentView('main');
+      }
       setLoading(false);
     });
 
     // Listen for auth changes
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
       setUser(session?.user ?? null);
+      if (session?.user) {
+        setCurrentView('main');
+      } else {
+        setCurrentView('hero');
+      }
     });
 
     return () => subscription.unsubscribe();
@@ -53,12 +62,12 @@ function App() {
   }, []);
 
   const handleAuthSuccess = () => {
-    // User state will be updated by the auth state change listener
+    setCurrentView('main');
   };
 
   const handleLogout = () => {
     setUser(null);
-    setCurrentView('main');
+    setCurrentView('hero');
     setActiveTab('dashboard');
   };
 
@@ -72,6 +81,24 @@ function App() {
 
   const handleBackToDashboard = () => {
     setCurrentView('main');
+  };
+
+  const handleHomeClick = () => {
+    if (user) {
+      setCurrentView('main');
+      setActiveTab('dashboard');
+    } else {
+      setCurrentView('hero');
+    }
+  };
+
+  const handleGetStarted = () => {
+    if (user) {
+      setCurrentView('main');
+      setActiveTab('dashboard');
+    } else {
+      setCurrentView('main'); // This will show the auth page
+    }
   };
 
   const renderContent = () => {
@@ -116,7 +143,11 @@ function App() {
     );
   }
 
-  if (!user) {
+  if (currentView === 'hero') {
+    return <HeroPage onGetStarted={handleGetStarted} />;
+  }
+
+  if (!user && currentView === 'main') {
     return <AuthPage onAuthSuccess={handleAuthSuccess} />;
   }
 
@@ -130,7 +161,11 @@ function App() {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <Header onSubscriptionClick={handleSubscriptionClick} onLogout={handleLogout} />
+      <Header 
+        onSubscriptionClick={handleSubscriptionClick} 
+        onLogout={handleLogout}
+        onHomeClick={handleHomeClick}
+      />
       <Navigation activeTab={activeTab} onTabChange={setActiveTab} />
       <main className="max-w-7xl mx-auto py-8 px-6">
         {renderContent()}

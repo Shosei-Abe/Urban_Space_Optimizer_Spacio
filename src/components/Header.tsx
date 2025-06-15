@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { MapPin, Bell, User, Settings, Crown, LogOut } from 'lucide-react';
+import { MapPin, Bell, User, Settings, Crown, LogOut, ChevronDown, MessageSquare, HelpCircle, Globe } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { getUserSubscription } from '../lib/stripe';
 import { getProductByPriceId, formatPrice } from '../stripe-config';
@@ -7,15 +7,22 @@ import { getProductByPriceId, formatPrice } from '../stripe-config';
 interface HeaderProps {
   onSubscriptionClick: () => void;
   onLogout: () => void;
+  onHomeClick: () => void;
 }
 
-const Header: React.FC<HeaderProps> = ({ onSubscriptionClick, onLogout }) => {
+const Header: React.FC<HeaderProps> = ({ onSubscriptionClick, onLogout, onHomeClick }) => {
   const [user, setUser] = useState<any>(null);
   const [subscription, setSubscription] = useState<any>(null);
   const [currentProduct, setCurrentProduct] = useState<any>(null);
+  const [showNotifications, setShowNotifications] = useState(false);
+  const [showSettings, setShowSettings] = useState(false);
+  const [showUserMenu, setShowUserMenu] = useState(false);
+  const [showFeedbackForm, setShowFeedbackForm] = useState(false);
+  const [userCity, setUserCity] = useState('New York');
 
   useEffect(() => {
     loadUserData();
+    detectUserLocation();
   }, []);
 
   const loadUserData = async () => {
@@ -37,8 +44,26 @@ const Header: React.FC<HeaderProps> = ({ onSubscriptionClick, onLogout }) => {
     }
   };
 
+  const detectUserLocation = () => {
+    if (navigator.geolocation) {
+      navigator.geolocation.getCurrentPosition(
+        (position) => {
+          // In a real app, you'd use reverse geocoding to get the city
+          // For demo purposes, we'll simulate different cities
+          const cities = ['New York', 'Los Angeles', 'Chicago', 'Houston', 'Phoenix', 'Philadelphia'];
+          const randomCity = cities[Math.floor(Math.random() * cities.length)];
+          setUserCity(randomCity);
+        },
+        () => {
+          setUserCity('New York'); // Default fallback
+        }
+      );
+    }
+  };
+
   const handleLogout = async () => {
     await supabase.auth.signOut();
+    setShowUserMenu(false);
     onLogout();
   };
 
@@ -59,60 +84,344 @@ const Header: React.FC<HeaderProps> = ({ onSubscriptionClick, onLogout }) => {
 
   const subscriptionDisplay = getSubscriptionDisplay();
 
+  const notifications = [
+    {
+      id: 1,
+      title: 'New parking space available',
+      message: 'Downtown Financial District has 3 new spots',
+      time: '5 min ago',
+      type: 'info',
+      unread: true
+    },
+    {
+      id: 2,
+      title: 'Delivery zone congestion',
+      message: 'High traffic in Business District delivery zones',
+      time: '15 min ago',
+      type: 'warning',
+      unread: true
+    },
+    {
+      id: 3,
+      title: 'School zone update',
+      message: 'Elementary School Main drop-off schedule changed',
+      time: '1 hour ago',
+      type: 'info',
+      unread: false
+    }
+  ];
+
+  const cityServices = {
+    'New York': ['Parking Management', 'Subway Integration', 'Taxi Zones', 'Bike Share', 'Food Truck Permits'],
+    'Los Angeles': ['Parking Meters', 'Metro Bus Integration', 'Beach Parking', 'Film Permit Zones', 'Food Truck Routes'],
+    'Chicago': ['Winter Parking Rules', 'L Train Integration', 'Lakefront Parking', 'Festival Zones', 'Snow Route Management'],
+    'Houston': ['Flood Zone Parking', 'Metro Rail Integration', 'Medical Center Zones', 'Energy Corridor Management', 'Port Authority Coordination'],
+    'Phoenix': ['Desert Parking Solutions', 'Light Rail Integration', 'Heat Management Zones', 'Sports Event Coordination', 'Airport Shuttle Zones'],
+    'Philadelphia': ['Historic District Parking', 'SEPTA Integration', 'University City Zones', 'Market Street Management', 'Independence Hall Coordination']
+  };
+
   return (
-    <header className="bg-white shadow-sm border-b border-gray-200 px-6 py-4">
-      <div className="flex items-center justify-between">
-        <div className="flex items-center space-x-3">
-          <div className="flex items-center space-x-2">
-            <MapPin className="h-8 w-8 text-blue-600" />
-            <h1 className="text-2xl font-bold text-gray-900">SmartCurb</h1>
-          </div>
-          <span className="text-sm text-gray-500 bg-gray-100 px-2 py-1 rounded-full">
-            Urban Space Management Platform
-          </span>
-        </div>
-        
-        <div className="flex items-center space-x-4">
-          <button
-            onClick={onSubscriptionClick}
-            className={`flex items-center space-x-2 px-3 py-2 rounded-lg transition-colors ${
-              subscriptionDisplay.showUpgrade 
-                ? 'bg-gradient-to-r from-blue-600 to-purple-600 text-white hover:from-blue-700 hover:to-purple-700'
-                : `${subscriptionDisplay.color} hover:bg-opacity-80`
-            }`}
-          >
-            <Crown className="h-4 w-4" />
-            <span className="text-sm font-medium">
-              {subscriptionDisplay.showUpgrade ? 'Upgrade' : subscriptionDisplay.text}
-            </span>
-          </button>
-          
-          <button className="relative p-2 text-gray-400 hover:text-gray-600 transition-colors">
-            <Bell className="h-5 w-5" />
-            <span className="absolute -top-1 -right-1 h-3 w-3 bg-red-500 rounded-full"></span>
-          </button>
-          
-          <button className="p-2 text-gray-400 hover:text-gray-600 transition-colors">
-            <Settings className="h-5 w-5" />
-          </button>
-          
-          <div className="flex items-center space-x-2 bg-gray-100 rounded-full px-3 py-2">
-            <User className="h-4 w-4 text-gray-600" />
-            <span className="text-sm font-medium text-gray-700">
-              {user?.email?.split('@')[0] || 'User'}
-            </span>
+    <>
+      <header className="bg-white shadow-sm border-b border-gray-200 px-6 py-4 relative">
+        <div className="flex items-center justify-between">
+          <div className="flex items-center space-x-3">
+            <button 
+              onClick={onHomeClick}
+              className="flex items-center space-x-2 hover:bg-gray-50 rounded-lg p-2 transition-colors"
+            >
+              <MapPin className="h-8 w-8 text-blue-600" />
+              <h1 className="text-2xl font-bold text-gray-900">SmartCurb</h1>
+            </button>
+            <div className="flex items-center space-x-2">
+              <span className="text-sm text-gray-500 bg-gray-100 px-2 py-1 rounded-full">
+                Urban Space Management Platform
+              </span>
+              <div className="flex items-center space-x-1 bg-blue-50 px-2 py-1 rounded-full">
+                <Globe className="h-3 w-3 text-blue-600" />
+                <span className="text-xs text-blue-600 font-medium">{userCity}</span>
+              </div>
+            </div>
           </div>
           
-          <button
-            onClick={handleLogout}
-            className="p-2 text-gray-400 hover:text-red-600 transition-colors"
-            title="Sign Out"
-          >
-            <LogOut className="h-5 w-5" />
-          </button>
+          <div className="flex items-center space-x-4">
+            <button
+              onClick={onSubscriptionClick}
+              className={`flex items-center space-x-2 px-3 py-2 rounded-lg transition-colors ${
+                subscriptionDisplay.showUpgrade 
+                  ? 'bg-gradient-to-r from-blue-600 to-purple-600 text-white hover:from-blue-700 hover:to-purple-700'
+                  : `${subscriptionDisplay.color} hover:bg-opacity-80`
+              }`}
+            >
+              <Crown className="h-4 w-4" />
+              <span className="text-sm font-medium">
+                {subscriptionDisplay.showUpgrade ? 'Upgrade' : subscriptionDisplay.text}
+              </span>
+            </button>
+            
+            {/* Notifications */}
+            <div className="relative">
+              <button 
+                onClick={() => setShowNotifications(!showNotifications)}
+                className="relative p-2 text-gray-400 hover:text-gray-600 transition-colors"
+              >
+                <Bell className="h-5 w-5" />
+                <span className="absolute -top-1 -right-1 h-3 w-3 bg-red-500 rounded-full"></span>
+              </button>
+
+              {showNotifications && (
+                <div className="absolute right-0 mt-2 w-80 bg-white rounded-lg shadow-lg border border-gray-200 z-50">
+                  <div className="p-4 border-b border-gray-200">
+                    <h3 className="text-lg font-semibold text-gray-900">Notifications</h3>
+                  </div>
+                  <div className="max-h-96 overflow-y-auto">
+                    {notifications.map((notification) => (
+                      <div key={notification.id} className={`p-4 border-b border-gray-100 hover:bg-gray-50 ${notification.unread ? 'bg-blue-50' : ''}`}>
+                        <div className="flex items-start space-x-3">
+                          <div className={`w-2 h-2 rounded-full mt-2 ${notification.unread ? 'bg-blue-500' : 'bg-gray-300'}`}></div>
+                          <div className="flex-1">
+                            <h4 className="text-sm font-medium text-gray-900">{notification.title}</h4>
+                            <p className="text-sm text-gray-600 mt-1">{notification.message}</p>
+                            <p className="text-xs text-gray-500 mt-2">{notification.time}</p>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                  <div className="p-4 border-t border-gray-200">
+                    <button className="text-sm text-blue-600 hover:text-blue-700 font-medium">
+                      View all notifications
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+            
+            {/* Settings */}
+            <div className="relative">
+              <button 
+                onClick={() => setShowSettings(!showSettings)}
+                className="p-2 text-gray-400 hover:text-gray-600 transition-colors"
+              >
+                <Settings className="h-5 w-5" />
+              </button>
+
+              {showSettings && (
+                <div className="absolute right-0 mt-2 w-64 bg-white rounded-lg shadow-lg border border-gray-200 z-50">
+                  <div className="p-4 border-b border-gray-200">
+                    <h3 className="text-lg font-semibold text-gray-900">Quick Settings</h3>
+                  </div>
+                  <div className="p-4 space-y-3">
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm text-gray-700">Notifications</span>
+                      <label className="relative inline-flex items-center cursor-pointer">
+                        <input type="checkbox" defaultChecked className="sr-only peer" />
+                        <div className="w-9 h-5 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600"></div>
+                      </label>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm text-gray-700">Auto-refresh</span>
+                      <label className="relative inline-flex items-center cursor-pointer">
+                        <input type="checkbox" defaultChecked className="sr-only peer" />
+                        <div className="w-9 h-5 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600"></div>
+                      </label>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-sm text-gray-700">Dark mode</span>
+                      <label className="relative inline-flex items-center cursor-pointer">
+                        <input type="checkbox" className="sr-only peer" />
+                        <div className="w-9 h-5 bg-gray-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-blue-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600"></div>
+                      </label>
+                    </div>
+                  </div>
+                  <div className="p-4 border-t border-gray-200">
+                    <button className="text-sm text-blue-600 hover:text-blue-700 font-medium">
+                      Advanced Settings
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+            
+            {/* User Menu */}
+            <div className="relative">
+              <button 
+                onClick={() => setShowUserMenu(!showUserMenu)}
+                className="flex items-center space-x-2 bg-gray-100 rounded-full px-3 py-2 hover:bg-gray-200 transition-colors"
+              >
+                <User className="h-4 w-4 text-gray-600" />
+                <span className="text-sm font-medium text-gray-700">
+                  {user?.email?.split('@')[0] || 'User'}
+                </span>
+                <ChevronDown className="h-4 w-4 text-gray-600" />
+              </button>
+
+              {showUserMenu && (
+                <div className="absolute right-0 mt-2 w-64 bg-white rounded-lg shadow-lg border border-gray-200 z-50">
+                  <div className="p-4 border-b border-gray-200">
+                    <div className="flex items-center space-x-3">
+                      <div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center">
+                        <User className="h-5 w-5 text-blue-600" />
+                      </div>
+                      <div>
+                        <p className="text-sm font-medium text-gray-900">{user?.email?.split('@')[0] || 'User'}</p>
+                        <p className="text-xs text-gray-500">{user?.email}</p>
+                        <p className="text-xs text-blue-600">{subscriptionDisplay.text} Plan</p>
+                      </div>
+                    </div>
+                  </div>
+                  
+                  <div className="p-2">
+                    <button className="w-full text-left px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 rounded-md flex items-center space-x-2">
+                      <User className="h-4 w-4" />
+                      <span>Switch Account</span>
+                    </button>
+                    <button 
+                      onClick={() => {
+                        setShowFeedbackForm(true);
+                        setShowUserMenu(false);
+                      }}
+                      className="w-full text-left px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 rounded-md flex items-center space-x-2"
+                    >
+                      <MessageSquare className="h-4 w-4" />
+                      <span>Send Feedback</span>
+                    </button>
+                    <button className="w-full text-left px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 rounded-md flex items-center space-x-2">
+                      <HelpCircle className="h-4 w-4" />
+                      <span>Help & Support</span>
+                    </button>
+                    <button className="w-full text-left px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 rounded-md flex items-center space-x-2">
+                      <Settings className="h-4 w-4" />
+                      <span>Account Settings</span>
+                    </button>
+                  </div>
+                  
+                  <div className="p-2 border-t border-gray-200">
+                    <button
+                      onClick={handleLogout}
+                      className="w-full text-left px-3 py-2 text-sm text-red-600 hover:bg-red-50 rounded-md flex items-center space-x-2"
+                    >
+                      <LogOut className="h-4 w-4" />
+                      <span>Sign Out</span>
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
         </div>
-      </div>
-    </header>
+
+        {/* City Services Banner */}
+        <div className="mt-3 p-2 bg-blue-50 rounded-lg">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center space-x-2">
+              <Globe className="h-4 w-4 text-blue-600" />
+              <span className="text-sm font-medium text-blue-900">{userCity} Services:</span>
+            </div>
+            <div className="flex flex-wrap gap-1">
+              {cityServices[userCity as keyof typeof cityServices]?.slice(0, 3).map((service, index) => (
+                <span key={index} className="px-2 py-1 bg-blue-100 text-blue-700 rounded text-xs">
+                  {service}
+                </span>
+              ))}
+              <span className="px-2 py-1 bg-blue-100 text-blue-700 rounded text-xs">
+                +{(cityServices[userCity as keyof typeof cityServices]?.length || 0) - 3} more
+              </span>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      {/* Feedback Form Modal */}
+      {showFeedbackForm && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg shadow-xl max-w-md w-full mx-4">
+            <div className="p-6">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-lg font-semibold text-gray-900">Send Feedback</h3>
+                <button 
+                  onClick={() => setShowFeedbackForm(false)}
+                  className="text-gray-400 hover:text-gray-600"
+                >
+                  ×
+                </button>
+              </div>
+              
+              <form className="space-y-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Feedback Type
+                  </label>
+                  <select className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent">
+                    <option>General Feedback</option>
+                    <option>Bug Report</option>
+                    <option>Feature Request</option>
+                    <option>Service Complaint</option>
+                    <option>Service Improvement</option>
+                  </select>
+                </div>
+                
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Subject
+                  </label>
+                  <input 
+                    type="text" 
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    placeholder="Brief description of your feedback"
+                  />
+                </div>
+                
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-2">
+                    Message
+                  </label>
+                  <textarea 
+                    rows={4}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                    placeholder="Please provide detailed feedback to help us improve our service..."
+                  ></textarea>
+                </div>
+                
+                <div className="flex items-center space-x-2">
+                  <input type="checkbox" id="anonymous" className="rounded" />
+                  <label htmlFor="anonymous" className="text-sm text-gray-700">
+                    Submit anonymously
+                  </label>
+                </div>
+                
+                <div className="flex space-x-3 pt-4">
+                  <button
+                    type="button"
+                    onClick={() => setShowFeedbackForm(false)}
+                    className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                  >
+                    Send Feedback
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Click outside to close dropdowns */}
+      {(showNotifications || showSettings || showUserMenu) && (
+        <div 
+          className="fixed inset-0 z-40" 
+          onClick={() => {
+            setShowNotifications(false);
+            setShowSettings(false);
+            setShowUserMenu(false);
+          }}
+        ></div>
+      )}
+    </>
   );
 };
 
