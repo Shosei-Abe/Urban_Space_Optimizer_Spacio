@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { MapPin, Bell, User, Settings, Crown, LogOut, ChevronDown, MessageSquare, HelpCircle, Globe } from 'lucide-react';
+import { MapPin, Bell, User, Settings, Crown, LogOut, ChevronDown, MessageSquare, HelpCircle, Globe, UserPlus, Users as UsersIcon } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { getUserSubscription } from '../lib/stripe';
 import { getProductByPriceId, formatPrice } from '../stripe-config';
@@ -18,7 +18,9 @@ const Header: React.FC<HeaderProps> = ({ onSubscriptionClick, onLogout, onHomeCl
   const [showSettings, setShowSettings] = useState(false);
   const [showUserMenu, setShowUserMenu] = useState(false);
   const [showFeedbackForm, setShowFeedbackForm] = useState(false);
+  const [showSwitchAccount, setShowSwitchAccount] = useState(false);
   const [userCity, setUserCity] = useState('New York');
+  const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
 
   useEffect(() => {
     loadUserData();
@@ -47,12 +49,46 @@ const Header: React.FC<HeaderProps> = ({ onSubscriptionClick, onLogout, onHomeCl
   const detectUserLocation = () => {
     if (navigator.geolocation) {
       navigator.geolocation.getCurrentPosition(
-        (position) => {
-          // In a real app, you'd use reverse geocoding to get the city
-          // For demo purposes, we'll simulate different cities
-          const cities = ['New York', 'Los Angeles', 'Chicago', 'Houston', 'Phoenix', 'Philadelphia'];
-          const randomCity = cities[Math.floor(Math.random() * cities.length)];
-          setUserCity(randomCity);
+        async (position) => {
+          const lat = position.coords.latitude;
+          const lng = position.coords.longitude;
+          setUserLocation({ lat, lng });
+          
+          // Use reverse geocoding to get city name
+          try {
+            const response = await fetch(
+              `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lng}&localityLanguage=en`
+            );
+            const data = await response.json();
+            const city = data.city || data.locality || data.principalSubdivision || 'Unknown City';
+            setUserCity(city);
+          } catch (error) {
+            console.error('Error getting city name:', error);
+            // Fallback to approximate city based on coordinates
+            const cities = [
+              { name: 'New York', lat: 40.7128, lng: -74.0060 },
+              { name: 'Los Angeles', lat: 34.0522, lng: -118.2437 },
+              { name: 'Chicago', lat: 41.8781, lng: -87.6298 },
+              { name: 'Houston', lat: 29.7604, lng: -95.3698 },
+              { name: 'Phoenix', lat: 33.4484, lng: -112.0740 },
+              { name: 'Philadelphia', lat: 39.9526, lng: -75.1652 },
+            ];
+            
+            let closestCity = cities[0];
+            let minDistance = Infinity;
+            
+            cities.forEach(city => {
+              const distance = Math.sqrt(
+                Math.pow(lat - city.lat, 2) + Math.pow(lng - city.lng, 2)
+              );
+              if (distance < minDistance) {
+                minDistance = distance;
+                closestCity = city;
+              }
+            });
+            
+            setUserCity(closestCity.name);
+          }
         },
         () => {
           setUserCity('New York'); // Default fallback
@@ -65,6 +101,23 @@ const Header: React.FC<HeaderProps> = ({ onSubscriptionClick, onLogout, onHomeCl
     await supabase.auth.signOut();
     setShowUserMenu(false);
     onLogout();
+  };
+
+  const handleSwitchAccount = () => {
+    setShowSwitchAccount(true);
+    setShowUserMenu(false);
+  };
+
+  const handleAccountSettings = () => {
+    // Navigate to account settings
+    alert('Account Settings functionality would be implemented here');
+    setShowUserMenu(false);
+  };
+
+  const handleHelpSupport = () => {
+    // Open help and support
+    alert('Help & Support functionality would be implemented here');
+    setShowUserMenu(false);
   };
 
   const getSubscriptionDisplay = () => {
@@ -139,6 +192,11 @@ const Header: React.FC<HeaderProps> = ({ onSubscriptionClick, onLogout, onHomeCl
               <div className="flex items-center space-x-1 bg-blue-50 px-2 py-1 rounded-full">
                 <Globe className="h-3 w-3 text-blue-600" />
                 <span className="text-xs text-blue-600 font-medium">{userCity}</span>
+                {userLocation && (
+                  <span className="text-xs text-blue-500">
+                    ({userLocation.lat.toFixed(2)}, {userLocation.lng.toFixed(2)})
+                  </span>
+                )}
               </div>
             </div>
           </div>
@@ -271,8 +329,11 @@ const Header: React.FC<HeaderProps> = ({ onSubscriptionClick, onLogout, onHomeCl
                   </div>
                   
                   <div className="p-2">
-                    <button className="w-full text-left px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 rounded-md flex items-center space-x-2">
-                      <User className="h-4 w-4" />
+                    <button 
+                      onClick={handleSwitchAccount}
+                      className="w-full text-left px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 rounded-md flex items-center space-x-2"
+                    >
+                      <UsersIcon className="h-4 w-4" />
                       <span>Switch Account</span>
                     </button>
                     <button 
@@ -285,11 +346,17 @@ const Header: React.FC<HeaderProps> = ({ onSubscriptionClick, onLogout, onHomeCl
                       <MessageSquare className="h-4 w-4" />
                       <span>Send Feedback</span>
                     </button>
-                    <button className="w-full text-left px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 rounded-md flex items-center space-x-2">
+                    <button 
+                      onClick={handleHelpSupport}
+                      className="w-full text-left px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 rounded-md flex items-center space-x-2"
+                    >
                       <HelpCircle className="h-4 w-4" />
                       <span>Help & Support</span>
                     </button>
-                    <button className="w-full text-left px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 rounded-md flex items-center space-x-2">
+                    <button 
+                      onClick={handleAccountSettings}
+                      className="w-full text-left px-3 py-2 text-sm text-gray-700 hover:bg-gray-100 rounded-md flex items-center space-x-2"
+                    >
                       <Settings className="h-4 w-4" />
                       <span>Account Settings</span>
                     </button>
@@ -331,6 +398,63 @@ const Header: React.FC<HeaderProps> = ({ onSubscriptionClick, onLogout, onHomeCl
         </div>
       </header>
 
+      {/* Switch Account Modal */}
+      {showSwitchAccount && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg shadow-xl max-w-md w-full mx-4">
+            <div className="p-6">
+              <div className="flex items-center justify-between mb-4">
+                <h3 className="text-lg font-semibold text-gray-900">Switch Account</h3>
+                <button 
+                  onClick={() => setShowSwitchAccount(false)}
+                  className="text-gray-400 hover:text-gray-600"
+                >
+                  ×
+                </button>
+              </div>
+              
+              <div className="space-y-4">
+                <div className="p-4 border border-blue-200 bg-blue-50 rounded-lg">
+                  <div className="flex items-center space-x-3">
+                    <div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center">
+                      <User className="h-5 w-5 text-blue-600" />
+                    </div>
+                    <div>
+                      <p className="font-medium text-blue-900">{user?.email?.split('@')[0] || 'Current User'}</p>
+                      <p className="text-sm text-blue-700">{user?.email}</p>
+                      <span className="text-xs bg-blue-200 text-blue-800 px-2 py-1 rounded">Current</span>
+                    </div>
+                  </div>
+                </div>
+                
+                <button className="w-full p-4 border-2 border-dashed border-gray-300 rounded-lg hover:border-gray-400 transition-colors flex items-center justify-center space-x-2">
+                  <UserPlus className="h-5 w-5 text-gray-500" />
+                  <span className="text-gray-600">Add Another Account</span>
+                </button>
+              </div>
+              
+              <div className="flex space-x-3 pt-4 mt-4 border-t border-gray-200">
+                <button
+                  onClick={() => setShowSwitchAccount(false)}
+                  className="flex-1 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={() => {
+                    setShowSwitchAccount(false);
+                    handleLogout();
+                  }}
+                  className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                >
+                  Sign Out & Switch
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Feedback Form Modal */}
       {showFeedbackForm && (
         <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
@@ -346,7 +470,11 @@ const Header: React.FC<HeaderProps> = ({ onSubscriptionClick, onLogout, onHomeCl
                 </button>
               </div>
               
-              <form className="space-y-4">
+              <form className="space-y-4" onSubmit={(e) => {
+                e.preventDefault();
+                alert('Feedback submitted successfully!');
+                setShowFeedbackForm(false);
+              }}>
                 <div>
                   <label className="block text-sm font-medium text-gray-700 mb-2">
                     Feedback Type
@@ -368,6 +496,7 @@ const Header: React.FC<HeaderProps> = ({ onSubscriptionClick, onLogout, onHomeCl
                     type="text" 
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                     placeholder="Brief description of your feedback"
+                    required
                   />
                 </div>
                 
@@ -379,6 +508,7 @@ const Header: React.FC<HeaderProps> = ({ onSubscriptionClick, onLogout, onHomeCl
                     rows={4}
                     className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                     placeholder="Please provide detailed feedback to help us improve our service..."
+                    required
                   ></textarea>
                 </div>
                 

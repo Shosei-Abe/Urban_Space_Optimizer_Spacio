@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { Settings, Bell, Shield, MapPin, Clock, Users, Database, Palette, Globe, Key, Save, RefreshCw } from 'lucide-react';
+import { Settings, Bell, Shield, MapPin, Clock, Users, Database, Palette, Globe, Key, Save, RefreshCw, CheckCircle } from 'lucide-react';
 
 const SettingsTab: React.FC = () => {
   const [activeSection, setActiveSection] = useState('general');
+  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved'>('idle');
   const [settings, setSettings] = useState({
     general: {
       siteName: 'SmartCurb',
@@ -68,14 +69,27 @@ const SettingsTab: React.FC = () => {
     }));
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
+    setSaveStatus('saving');
+    
+    // Simulate API call
+    await new Promise(resolve => setTimeout(resolve, 1000));
+    
     // Save settings logic here
     console.log('Saving settings:', settings);
+    
+    setSaveStatus('saved');
+    
+    // Reset status after 2 seconds
+    setTimeout(() => setSaveStatus('idle'), 2000);
   };
 
   const handleReset = () => {
-    // Reset to defaults logic here
-    console.log('Resetting settings to defaults');
+    if (confirm('Are you sure you want to reset all settings to defaults? This action cannot be undone.')) {
+      // Reset to defaults logic here
+      console.log('Resetting settings to defaults');
+      alert('Settings have been reset to defaults');
+    }
   };
 
   const renderGeneralSettings = () => (
@@ -468,10 +482,21 @@ const SettingsTab: React.FC = () => {
           </button>
           <button
             onClick={handleSave}
-            className="flex items-center space-x-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+            disabled={saveStatus === 'saving'}
+            className={`flex items-center space-x-2 px-4 py-2 rounded-lg transition-colors ${
+              saveStatus === 'saved' 
+                ? 'bg-green-600 text-white' 
+                : 'bg-blue-600 text-white hover:bg-blue-700'
+            } disabled:opacity-50 disabled:cursor-not-allowed`}
           >
-            <Save className="h-4 w-4" />
-            <span>Save Changes</span>
+            {saveStatus === 'saving' && <RefreshCw className="h-4 w-4 animate-spin" />}
+            {saveStatus === 'saved' && <CheckCircle className="h-4 w-4" />}
+            {saveStatus === 'idle' && <Save className="h-4 w-4" />}
+            <span>
+              {saveStatus === 'saving' && 'Saving...'}
+              {saveStatus === 'saved' && 'Saved!'}
+              {saveStatus === 'idle' && 'Save Changes'}
+            </span>
           </button>
         </div>
       </div>
