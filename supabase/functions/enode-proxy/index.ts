@@ -45,7 +45,7 @@ class EnodeAPIProxy {
     }
 
     try {
-      const response = await fetch(`${ENODE_API_BASE}/oauth2/token`, {
+      const response = await fetch(`${ENODE_API_BASE}/oauth/token`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/x-www-form-urlencoded',
