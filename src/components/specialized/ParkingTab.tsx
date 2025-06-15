@@ -76,7 +76,7 @@ const ParkingTab: React.FC<ParkingTabProps> = ({ spaces }) => {
           >
             <option value="all">All Durations</option>
             <option value="short">Short-term (≤2h)</option>
-            <option value="long">Long-term ({'>'}2h)</option>
+            <option value="long">Long-term (&gt;2h)</option>
           </select>
         </div>
       </div>
