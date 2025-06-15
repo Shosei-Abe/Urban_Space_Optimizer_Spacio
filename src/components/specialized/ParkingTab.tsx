@@ -3,6 +3,7 @@ import { Car, Search, Filter, MapPin, Clock, DollarSign, Navigation } from 'luci
 import { CurbsideSpace } from '../../types';
 import GoogleMapComponent from '../maps/GoogleMapComponent';
 import SpaceCard from '../SpaceCard';
+import ParkingDataInfo from '../ParkingDataInfo';
 
 interface ParkingTabProps {
   spaces: CurbsideSpace[];
@@ -174,6 +175,9 @@ const ParkingTab: React.FC<ParkingTabProps> = ({ spaces }) => {
           )}
         </div>
       </div>
+
+      {/* Parking Data Info */}
+      <ParkingDataInfo />
 
       {/* Real-time Availability List */}
       <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">

@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Loader } from '@googlemaps/js-api-loader';
 import { CurbsideSpace } from '../../types';
-import { searchNearbyParking, searchEVCharging, ParkopediaSpot } from '../../lib/parkopedia';
-import { Navigation, Zap, Route, AlertTriangle, MapPin, RefreshCw } from 'lucide-react';
+import { searchNearbyParking, searchEVCharging, ParkopediaSpot, parkopediaAPI } from '../../lib/parkopedia';
+import { Navigation, Zap, Route, AlertTriangle, MapPin, RefreshCw, Info } from 'lucide-react';
 
 interface GoogleMapComponentProps {
   spaces: CurbsideSpace[];
@@ -33,6 +33,7 @@ const GoogleMapComponent: React.FC<GoogleMapComponentProps> = ({
   const [mapError, setMapError] = useState<string | null>(null);
   const [parkopediaSpots, setParkopediaSpots] = useState<ParkopediaSpot[]>([]);
   const [lastUpdate, setLastUpdate] = useState<Date>(new Date());
+  const [dataSourceInfo, setDataSourceInfo] = useState<{ source: string; description: string }>({ source: '', description: '' });
 
   const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
 
@@ -76,6 +77,9 @@ const GoogleMapComponent: React.FC<GoogleMapComponentProps> = ({
             },
           }));
           setTrafficLayer(new google.maps.TrafficLayer());
+
+          // Get data source info
+          setDataSourceInfo(parkopediaAPI.getDataSourceInfo());
 
           // Get user location
           if (navigator.geolocation) {
@@ -172,6 +176,7 @@ const GoogleMapComponent: React.FC<GoogleMapComponentProps> = ({
                 ${spot.evCharging ? '⚡' : 'P'}
               </text>
               ${spot.evCharging ? '<circle cx="24" cy="8" r="4" fill="#3B82F6" stroke="#FFFFFF" stroke-width="1"/>' : ''}
+              ${spot.dataSource === 'mock' ? '<circle cx="8" cy="8" r="3" fill="#9CA3AF" stroke="#FFFFFF" stroke-width="1"/>' : ''}
             </svg>
           `),
           scaledSize: new google.maps.Size(32, 32),
@@ -199,9 +204,16 @@ const GoogleMapComponent: React.FC<GoogleMapComponentProps> = ({
     const statusColor = availabilityPercentage > 50 ? '#10B981' : 
                        availabilityPercentage > 20 ? '#F59E0B' : '#EF4444';
 
+    const dataSourceBadge = spot.dataSource === 'mock' 
+      ? '<span style="background: #9CA3AF20; color: #6B7280; padding: 2px 6px; border-radius: 8px; font-size: 10px; font-weight: 500;">Demo Data</span>'
+      : '<span style="background: #10B98120; color: #059669; padding: 2px 6px; border-radius: 8px; font-size: 10px; font-weight: 500;">Live Data</span>';
+
     return `
       <div style="max-width: 300px; padding: 12px;">
-        <h3 style="margin: 0 0 8px 0; font-weight: bold; color: #1F2937;">${spot.name}</h3>
+        <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 8px;">
+          <h3 style="margin: 0; font-weight: bold; color: #1F2937; flex: 1;">${spot.name}</h3>
+          ${dataSourceBadge}
+        </div>
         <p style="margin: 0 0 8px 0; color: #6B7280; font-size: 14px;">${spot.address}</p>
         
         <div style="display: flex; gap: 8px; margin: 8px 0;">
@@ -450,7 +462,7 @@ const GoogleMapComponent: React.FC<GoogleMapComponentProps> = ({
         {showEVChargers && (
           <div className="flex items-center space-x-2 bg-green-50 border border-green-200 rounded-lg px-3 py-2 text-sm">
             <Zap className="h-4 w-4 text-green-600" />
-            <span className="text-green-800 font-medium">EV Chargers Shown</span>
+            <span className="text-green-800 font-medium">EV Chargers</span>
           </div>
         )}
         
@@ -469,21 +481,27 @@ const GoogleMapComponent: React.FC<GoogleMapComponentProps> = ({
         )}
       </div>
 
-      {/* Parkopedia Data Info */}
+      {/* Data Source Info */}
       {parkopediaSpots.length > 0 && (
         <div className="absolute bottom-4 left-4 bg-white rounded-lg shadow-lg p-3 max-w-xs">
           <div className="flex items-center justify-between mb-2">
-            <h4 className="font-semibold text-gray-900 text-sm">Real-time Data</h4>
+            <h4 className="font-semibold text-gray-900 text-sm">Parking Data</h4>
             <div className="flex items-center space-x-1">
-              <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
-              <span className="text-xs text-green-600">Live</span>
+              <div className={`w-2 h-2 rounded-full ${parkopediaAPI.isRealApiAvailable() ? 'bg-green-500 animate-pulse' : 'bg-blue-500'}`}></div>
+              <span className={`text-xs ${parkopediaAPI.isRealApiAvailable() ? 'text-green-600' : 'text-blue-600'}`}>
+                {parkopediaAPI.isRealApiAvailable() ? 'Live' : 'Demo'}
+              </span>
             </div>
           </div>
           <div className="text-xs text-gray-600 space-y-1">
-            <div>Parkopedia spots: {parkopediaSpots.length}</div>
+            <div>Source: {dataSourceInfo.source}</div>
+            <div>Spots shown: {parkopediaSpots.length}</div>
             <div>Last updated: {lastUpdate.toLocaleTimeString()}</div>
-            {showEVChargers && (
-              <div>EV charging stations shown</div>
+            {!parkopediaAPI.isRealApiAvailable() && (
+              <div className="text-blue-600 mt-2">
+                <Info className="h-3 w-3 inline mr-1" />
+                Add Parkopedia API key for live data
+              </div>
             )}
           </div>
         </div>
@@ -504,7 +522,7 @@ const GoogleMapComponent: React.FC<GoogleMapComponentProps> = ({
             </div>
             <div className="flex items-center space-x-2">
               <div className="w-3 h-3 bg-yellow-500 rounded-full"></div>
-              <span>Reserved</span>
+              <span>Limited</span>
             </div>
             <div className="flex items-center space-x-2">
               <div className="w-3 h-3 bg-blue-500 rounded-full"></div>
@@ -521,7 +539,13 @@ const GoogleMapComponent: React.FC<GoogleMapComponentProps> = ({
             {showEVChargers && (
               <div className="flex items-center space-x-2 col-span-2">
                 <Zap className="h-3 w-3 text-green-600" />
-                <span>EV Charging (Parkopedia)</span>
+                <span>EV Charging</span>
+              </div>
+            )}
+            {!parkopediaAPI.isRealApiAvailable() && (
+              <div className="flex items-center space-x-2 col-span-2">
+                <div className="w-3 h-3 bg-gray-400 rounded-full"></div>
+                <span>Demo Data</span>
               </div>
             )}
           </div>
