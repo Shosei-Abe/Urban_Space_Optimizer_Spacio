@@ -19,7 +19,7 @@
   - POST /enode-proxy with { action: 'getChargingSessions', userId: string, limit?: number }
 */
 
-const ENODE_API_BASE = 'https://enode-api.sandbox.enode.io';
+const ENODE_API_BASE = 'https://enode-api.sandbox.enode.io/v1';
 const ENODE_CLIENT_ID = 'd3839949-5c64-45e7-9362-4cbdc13ba8d7';
 const ENODE_CLIENT_SECRET = '20beb055fa78f6b2051e02d18499b60c7c1a0665';
 
