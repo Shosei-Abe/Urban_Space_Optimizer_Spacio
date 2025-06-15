@@ -13,6 +13,7 @@ interface GoogleMapComponentProps {
   showEVChargers?: boolean;
   showTrafficLayer?: boolean;
   showRouting?: boolean;
+  onChargerSelect?: (charger: EnodeCharger) => void;
 }
 
 const GoogleMapComponent: React.FC<GoogleMapComponentProps> = ({
@@ -23,6 +24,7 @@ const GoogleMapComponent: React.FC<GoogleMapComponentProps> = ({
   showEVChargers = false,
   showTrafficLayer = false,
   showRouting = false,
+  onChargerSelect,
 }) => {
   const mapRef = useRef<HTMLDivElement>(null);
   const [map, setMap] = useState<google.maps.Map | null>(null);
@@ -249,6 +251,7 @@ const GoogleMapComponent: React.FC<GoogleMapComponentProps> = ({
       });
 
       marker.set('isEnode', true);
+      marker.set('chargerData', charger);
 
       const infoWindow = new google.maps.InfoWindow({
         content: createEnodeInfoWindow(charger),
@@ -256,6 +259,9 @@ const GoogleMapComponent: React.FC<GoogleMapComponentProps> = ({
 
       marker.addListener('click', () => {
         infoWindow.open(mapInstance, marker);
+        if (onChargerSelect) {
+          onChargerSelect(charger);
+        }
       });
 
       newMarkers.push(marker);
@@ -337,7 +343,7 @@ const GoogleMapComponent: React.FC<GoogleMapComponentProps> = ({
                        charger.status.isCharging ? '#3B82F6' : '#10B981';
 
     return `
-      <div style="max-width: 300px; padding: 12px;">
+      <div style="max-width: 320px; padding: 12px;">
         <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 8px;">
           <h3 style="margin: 0; font-weight: bold; color: #1F2937; flex: 1;">⚡ ${charger.displayName}</h3>
           <span style="background: #10B98120; color: #059669; padding: 2px 6px; border-radius: 8px; font-size: 10px; font-weight: 500;">Enode API</span>
@@ -357,15 +363,23 @@ const GoogleMapComponent: React.FC<GoogleMapComponentProps> = ({
               <strong style="color: ${statusColor};">Power:</strong>
               <div style="color: ${statusColor};">${charger.status.power} kW</div>
             </div>
+            <div>
+              <strong style="color: ${statusColor};">Energy:</strong>
+              <div style="color: ${statusColor};">${charger.status.energy} kWh</div>
+            </div>
+            <div>
+              <strong style="color: ${statusColor};">Max Power:</strong>
+              <div style="color: ${statusColor};">${charger.capabilities.maxPower} kW</div>
+            </div>
           </div>
         </div>
         
         <div style="margin: 8px 0;">
           <strong style="color: #374151;">Capabilities:</strong>
           <div style="margin-top: 4px; font-size: 12px;">
-            <div>Max Power: ${charger.capabilities.maxPower} kW</div>
             <div>Connectors: ${charger.capabilities.connectorTypes.join(', ')}</div>
             <div>Smart Charging: ${charger.capabilities.smartCharging ? 'Yes' : 'No'}</div>
+            <div>Scheduling: ${charger.capabilities.scheduling ? 'Yes' : 'No'}</div>
           </div>
         </div>
         
@@ -373,20 +387,27 @@ const GoogleMapComponent: React.FC<GoogleMapComponentProps> = ({
           <div style="margin: 8px 0; padding: 8px; background: #3B82F610; border-radius: 8px;">
             <strong style="color: #3B82F6;">Currently Charging:</strong>
             <div style="font-size: 12px; color: #1E40AF; margin-top: 4px;">
+              <div>Active Session: ${charger.status.power} kW</div>
               <div>Energy Delivered: ${charger.status.energy} kWh</div>
-              <div>Current Power: ${charger.status.power} kW</div>
+              <div>Connection: ${charger.status.isPluggedIn ? 'Connected' : 'Disconnected'}</div>
             </div>
           </div>
         ` : ''}
         
         <div style="margin-top: 12px; padding-top: 8px; border-top: 1px solid #E5E7EB;">
           <button onclick="window.open('https://www.google.com/maps/dir/?api=1&destination=${charger.location?.latitude},${charger.location?.longitude}', '_blank')" 
-                  style="background: #10B981; color: white; border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-size: 12px;">
+                  style="background: #10B981; color: white; border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-size: 12px; margin-right: 8px;">
             Navigate to Charger
           </button>
-          <span style="font-size: 11px; color: #9CA3AF; margin-left: 8px;">
-            Updated: ${new Date(charger.status.lastUpdated).toLocaleTimeString()}
-          </span>
+          <button onclick="window.selectCharger && window.selectCharger('${charger.id}')"
+                  style="background: #3B82F6; color: white; border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-size: 12px;">
+            View Details
+          </button>
+          <div style="margin-top: 8px;">
+            <span style="font-size: 11px; color: #9CA3AF;">
+              Updated: ${new Date(charger.status.lastUpdated).toLocaleTimeString()}
+            </span>
+          </div>
         </div>
       </div>
     `;

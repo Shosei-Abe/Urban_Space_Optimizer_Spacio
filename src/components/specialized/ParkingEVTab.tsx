@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Zap, Search, MapPin, Clock, DollarSign, Navigation, Battery, Car } from 'lucide-react';
+import { Zap, Search, MapPin, Clock, DollarSign, Navigation, Battery, Car, Gauge, Power, Plug, AlertCircle } from 'lucide-react';
 import { CurbsideSpace } from '../../types';
 import GoogleMapComponent from '../maps/GoogleMapComponent';
 import SpaceCard from '../SpaceCard';
@@ -12,12 +12,14 @@ interface ParkingEVTabProps {
 
 const ParkingEVTab: React.FC<ParkingEVTabProps> = ({ spaces }) => {
   const [selectedSpace, setSelectedSpace] = useState<CurbsideSpace | null>(null);
+  const [selectedCharger, setSelectedCharger] = useState<EnodeCharger | null>(null);
   const [searchTerm, setSearchTerm] = useState('');
   const [chargerType, setChargerType] = useState<'all' | 'fast' | 'standard'>('all');
   const [availability, setAvailability] = useState<'all' | 'available' | 'occupied'>('all');
   const [activeView, setActiveView] = useState<'parking' | 'dashboard'>('parking');
   const [evData, setEvData] = useState<EnodeUser | null>(null);
   const [nearbyEVChargers, setNearbyEVChargers] = useState<EnodeCharger[]>([]);
+  const [loading, setLoading] = useState(false);
 
   const evParkingSpaces = spaces.filter(space => 
     space.type === 'parking' && space.features.includes('EV Charging')
@@ -50,6 +52,7 @@ const ParkingEVTab: React.FC<ParkingEVTabProps> = ({ spaces }) => {
   }, []);
 
   const loadEVData = async () => {
+    setLoading(true);
     try {
       const userData = await getUserEVData('demo-user-1');
       setEvData(userData);
@@ -58,7 +61,237 @@ const ParkingEVTab: React.FC<ParkingEVTabProps> = ({ spaces }) => {
       setNearbyEVChargers(chargers);
     } catch (error) {
       console.error('Error loading EV data:', error);
+    } finally {
+      setLoading(false);
     }
+  };
+
+  const handleSpaceSelect = (space: CurbsideSpace) => {
+    setSelectedSpace(space);
+    setSelectedCharger(null);
+  };
+
+  const handleChargerSelect = (charger: EnodeCharger) => {
+    setSelectedCharger(charger);
+    setSelectedSpace(null);
+  };
+
+  const getChargerStatusColor = (charger: EnodeCharger) => {
+    if (!charger.status.isOnline) return 'text-gray-600 bg-gray-100';
+    if (charger.status.isCharging) return 'text-blue-600 bg-blue-100';
+    return 'text-green-600 bg-green-100';
+  };
+
+  const getChargerStatusText = (charger: EnodeCharger) => {
+    if (!charger.status.isOnline) return 'Offline';
+    if (charger.status.isCharging) return 'Charging';
+    return 'Available';
+  };
+
+  const renderChargerDetails = () => {
+    if (!selectedCharger) return null;
+
+    return (
+      <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+        <div className="flex items-center justify-between mb-4">
+          <div className="flex items-center space-x-3">
+            <div className="p-2 bg-green-100 rounded-lg">
+              <Zap className="h-6 w-6 text-green-600" />
+            </div>
+            <div>
+              <h3 className="text-lg font-semibold text-gray-900">{selectedCharger.displayName}</h3>
+              <p className="text-sm text-gray-600">{selectedCharger.vendor} {selectedCharger.model}</p>
+            </div>
+          </div>
+          <span className={`px-3 py-1 rounded-full text-xs font-medium ${getChargerStatusColor(selectedCharger)}`}>
+            {getChargerStatusText(selectedCharger)}
+          </span>
+        </div>
+
+        {/* Real-time Status */}
+        <div className="mb-6 p-4 bg-green-50 border border-green-200 rounded-lg">
+          <div className="flex items-center justify-between mb-3">
+            <h4 className="font-medium text-green-900 flex items-center space-x-2">
+              <Power className="h-4 w-4" />
+              <span>Real-time Status</span>
+            </h4>
+            <div className="flex items-center space-x-1">
+              <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
+              <span className="text-xs text-green-600">Live</span>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 gap-4 text-sm">
+            <div>
+              <span className="text-green-700 font-medium">Current Power:</span>
+              <p className="text-green-900 text-lg font-bold">{selectedCharger.status.power} kW</p>
+            </div>
+            <div>
+              <span className="text-green-700 font-medium">Energy Delivered:</span>
+              <p className="text-green-900 text-lg font-bold">{selectedCharger.status.energy} kWh</p>
+            </div>
+            <div>
+              <span className="text-green-700 font-medium">Connection:</span>
+              <p className="text-green-900">{selectedCharger.status.isPluggedIn ? 'Connected' : 'Disconnected'}</p>
+            </div>
+            <div>
+              <span className="text-green-700 font-medium">Last Updated:</span>
+              <p className="text-green-900">{new Date(selectedCharger.status.lastUpdated).toLocaleTimeString()}</p>
+            </div>
+          </div>
+        </div>
+
+        {/* Charger Capabilities */}
+        <div className="mb-6">
+          <h4 className="font-medium text-gray-900 mb-3 flex items-center space-x-2">
+            <Gauge className="h-4 w-4" />
+            <span>Charger Capabilities</span>
+          </h4>
+          <div className="grid grid-cols-1 gap-3">
+            <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+              <span className="text-gray-700">Maximum Power</span>
+              <span className="font-semibold text-gray-900">{selectedCharger.capabilities.maxPower} kW</span>
+            </div>
+            <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+              <span className="text-gray-700">Smart Charging</span>
+              <span className={`px-2 py-1 rounded-full text-xs font-medium ${
+                selectedCharger.capabilities.smartCharging ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'
+              }`}>
+                {selectedCharger.capabilities.smartCharging ? 'Supported' : 'Not Available'}
+              </span>
+            </div>
+            <div className="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+              <span className="text-gray-700">Scheduling</span>
+              <span className={`px-2 py-1 rounded-full text-xs font-medium ${
+                selectedCharger.capabilities.scheduling ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'
+              }`}>
+                {selectedCharger.capabilities.scheduling ? 'Available' : 'Not Available'}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {/* Connector Types */}
+        <div className="mb-6">
+          <h4 className="font-medium text-gray-900 mb-3 flex items-center space-x-2">
+            <Plug className="h-4 w-4" />
+            <span>Connector Types</span>
+          </h4>
+          <div className="flex flex-wrap gap-2">
+            {selectedCharger.capabilities.connectorTypes.map((type, index) => (
+              <span key={index} className="px-3 py-1 bg-blue-100 text-blue-800 rounded-full text-sm font-medium">
+                {type}
+              </span>
+            ))}
+          </div>
+        </div>
+
+        {/* Location Information */}
+        {selectedCharger.location && (
+          <div className="mb-6">
+            <h4 className="font-medium text-gray-900 mb-3 flex items-center space-x-2">
+              <MapPin className="h-4 w-4" />
+              <span>Location</span>
+            </h4>
+            <div className="p-3 bg-gray-50 rounded-lg">
+              <p className="text-gray-700">{selectedCharger.location.address || 'Address not available'}</p>
+              <p className="text-sm text-gray-500 mt-1">
+                Coordinates: {selectedCharger.location.latitude.toFixed(6)}, {selectedCharger.location.longitude.toFixed(6)}
+              </p>
+            </div>
+          </div>
+        )}
+
+        {/* Charging Session Info */}
+        {selectedCharger.status.isCharging && (
+          <div className="mb-6 p-4 bg-blue-50 border border-blue-200 rounded-lg">
+            <h4 className="font-medium text-blue-900 mb-3 flex items-center space-x-2">
+              <Battery className="h-4 w-4" />
+              <span>Active Charging Session</span>
+            </h4>
+            <div className="grid grid-cols-2 gap-4 text-sm">
+              <div>
+                <span className="text-blue-700 font-medium">Session Duration:</span>
+                <p className="text-blue-900">Ongoing</p>
+              </div>
+              <div>
+                <span className="text-blue-700 font-medium">Charging Rate:</span>
+                <p className="text-blue-900">{selectedCharger.status.power} kW</p>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* User's Vehicle Info */}
+        {evData && evData.vehicles.length > 0 && (
+          <div className="mb-6">
+            <h4 className="font-medium text-gray-900 mb-3 flex items-center space-x-2">
+              <Car className="h-4 w-4" />
+              <span>Your Vehicles</span>
+            </h4>
+            <div className="space-y-3">
+              {evData.vehicles.map((vehicle) => (
+                <div key={vehicle.id} className="p-3 bg-gray-50 rounded-lg">
+                  <div className="flex items-center justify-between mb-2">
+                    <span className="font-medium text-gray-900">{vehicle.displayName}</span>
+                    <span className={`px-2 py-1 rounded-full text-xs font-medium ${
+                      vehicle.isReachable ? 'bg-green-100 text-green-800' : 'bg-gray-100 text-gray-800'
+                    }`}>
+                      {vehicle.isReachable ? 'Online' : 'Offline'}
+                    </span>
+                  </div>
+                  {vehicle.battery && (
+                    <div className="grid grid-cols-3 gap-2 text-sm">
+                      <div>
+                        <span className="text-gray-600">Battery:</span>
+                        <p className="font-medium">{vehicle.battery.level}%</p>
+                      </div>
+                      <div>
+                        <span className="text-gray-600">Range:</span>
+                        <p className="font-medium">{vehicle.battery.range} km</p>
+                      </div>
+                      <div>
+                        <span className="text-gray-600">Status:</span>
+                        <p className={`font-medium ${vehicle.battery.isCharging ? 'text-blue-600' : 'text-gray-900'}`}>
+                          {vehicle.battery.isCharging ? 'Charging' : 'Ready'}
+                        </p>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Action Buttons */}
+        <div className="space-y-3">
+          <button className="w-full flex items-center justify-center space-x-2 px-4 py-3 bg-green-600 text-white rounded-lg hover:bg-green-700 transition-colors">
+            <Navigation className="h-4 w-4" />
+            <span>Navigate to Charger</span>
+          </button>
+          
+          {selectedCharger.status.isOnline && (
+            <div className="grid grid-cols-2 gap-3">
+              {!selectedCharger.status.isCharging ? (
+                <button className="flex items-center justify-center space-x-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors">
+                  <Zap className="h-4 w-4" />
+                  <span>Start Charging</span>
+                </button>
+              ) : (
+                <button className="flex items-center justify-center space-x-2 px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 transition-colors">
+                  <AlertCircle className="h-4 w-4" />
+                  <span>Stop Charging</span>
+                </button>
+              )}
+              <button className="flex items-center justify-center space-x-2 px-4 py-2 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors">
+                <Clock className="h-4 w-4" />
+                <span>Schedule</span>
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    );
   };
 
   return (
@@ -177,10 +410,14 @@ const ParkingEVTab: React.FC<ParkingEVTabProps> = ({ spaces }) => {
             <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-sm font-medium text-gray-600">Avg. Price</p>
-                  <p className="text-3xl font-bold text-emerald-600 mt-2">${stats.avgPrice.toFixed(2)}</p>
+                  <p className="text-sm font-medium text-gray-600">Enode Chargers</p>
+                  <p className="text-3xl font-bold text-emerald-600 mt-2">{nearbyEVChargers.length}</p>
+                  <div className="flex items-center space-x-1 mt-1">
+                    <div className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse"></div>
+                    <span className="text-xs text-emerald-600">Live API</span>
+                  </div>
                 </div>
-                <DollarSign className="h-8 w-8 text-emerald-600" />
+                <Power className="h-8 w-8 text-emerald-600" />
               </div>
             </div>
           </div>
@@ -205,7 +442,7 @@ const ParkingEVTab: React.FC<ParkingEVTabProps> = ({ spaces }) => {
               <div className="h-96">
                 <GoogleMapComponent
                   spaces={filteredSpaces}
-                  onSpaceSelect={setSelectedSpace}
+                  onSpaceSelect={handleSpaceSelect}
                   selectedSpace={selectedSpace}
                   filterType="parking-ev"
                   showEVChargers={true}
@@ -214,10 +451,15 @@ const ParkingEVTab: React.FC<ParkingEVTabProps> = ({ spaces }) => {
               </div>
             </div>
 
-            {/* Space Details */}
+            {/* Details Panel */}
             <div className="space-y-4">
-              <h3 className="text-lg font-semibold text-gray-900">Charging Station Details</h3>
-              {selectedSpace ? (
+              <h3 className="text-lg font-semibold text-gray-900">
+                {selectedCharger ? 'Charger Details' : selectedSpace ? 'Parking Details' : 'Select a Location'}
+              </h3>
+              
+              {selectedCharger ? (
+                renderChargerDetails()
+              ) : selectedSpace ? (
                 <SpaceCard space={selectedSpace} />
               ) : (
                 <div className="bg-gray-50 rounded-lg p-8 text-center">
@@ -226,9 +468,63 @@ const ParkingEVTab: React.FC<ParkingEVTabProps> = ({ spaces }) => {
                   <p className="text-sm text-gray-400">
                     {filteredSpaces.length} EV charging spots available
                   </p>
+                  <p className="text-sm text-gray-400">
+                    {nearbyEVChargers.length} Enode chargers nearby
+                  </p>
                 </div>
               )}
             </div>
+          </div>
+
+          {/* Real-time Enode Chargers */}
+          <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-semibold text-gray-900">Real-time Enode Chargers</h3>
+              <div className="flex items-center space-x-2">
+                <div className="w-2 h-2 bg-emerald-500 rounded-full animate-pulse"></div>
+                <span className="text-xs text-emerald-600 font-medium">Live API Data</span>
+              </div>
+            </div>
+            
+            {loading ? (
+              <div className="flex items-center justify-center py-8">
+                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-emerald-600"></div>
+                <span className="ml-2 text-gray-600">Loading chargers...</span>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                {nearbyEVChargers.map((charger) => (
+                  <div
+                    key={charger.id}
+                    onClick={() => handleChargerSelect(charger)}
+                    className={`p-4 border rounded-lg cursor-pointer transition-colors hover:border-emerald-300 ${
+                      selectedCharger?.id === charger.id ? 'border-emerald-500 bg-emerald-50' : 'border-gray-200'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between mb-2">
+                      <h4 className="font-medium text-gray-900">{charger.displayName}</h4>
+                      <span className={`px-2 py-1 rounded-full text-xs font-medium ${getChargerStatusColor(charger)}`}>
+                        {getChargerStatusText(charger)}
+                      </span>
+                    </div>
+                    <p className="text-sm text-gray-600 mb-2">{charger.vendor} {charger.model}</p>
+                    <div className="grid grid-cols-2 gap-2 text-sm">
+                      <div>
+                        <span className="text-gray-500">Max Power:</span>
+                        <p className="font-medium">{charger.capabilities.maxPower} kW</p>
+                      </div>
+                      <div>
+                        <span className="text-gray-500">Current:</span>
+                        <p className="font-medium">{charger.status.power} kW</p>
+                      </div>
+                    </div>
+                    <div className="mt-2 text-xs text-gray-500">
+                      Updated: {new Date(charger.status.lastUpdated).toLocaleTimeString()}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           {/* Real-time Charging Networks */}
@@ -261,85 +557,6 @@ const ParkingEVTab: React.FC<ParkingEVTabProps> = ({ spaces }) => {
                   </div>
                 </div>
               ))}
-            </div>
-          </div>
-
-          {/* Real-time EV Spots List */}
-          <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-            <h3 className="text-lg font-semibold text-gray-900 mb-4">Real-time EV Charging Spots</h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {filteredSpaces.map((space) => (
-                <div
-                  key={space.id}
-                  onClick={() => setSelectedSpace(space)}
-                  className="p-4 border border-gray-200 rounded-lg hover:border-green-300 cursor-pointer transition-colors"
-                >
-                  <div className="flex items-center justify-between mb-2">
-                    <h4 className="font-medium text-gray-900">{space.location}</h4>
-                    <div className="flex items-center space-x-2">
-                      <div className={`w-3 h-3 rounded-full ${
-                        space.status === 'available' ? 'bg-green-500 animate-pulse' :
-                        space.status === 'occupied' ? 'bg-red-500' :
-                        'bg-yellow-500'
-                      }`}></div>
-                      <span className={`text-xs font-medium ${
-                        space.status === 'available' ? 'text-green-600' :
-                        space.status === 'occupied' ? 'text-red-600' :
-                        'text-yellow-600'
-                      }`}>
-                        {space.status.toUpperCase()}
-                      </span>
-                    </div>
-                  </div>
-                  <p className="text-sm text-gray-600 mb-2">{space.address}</p>
-                  <div className="flex items-center justify-between text-sm mb-2">
-                    <span className="text-gray-500">Max: {space.maxDuration} min</span>
-                    <span className="text-green-600 font-medium">
-                      {space.price === 0 ? 'Free' : `$${space.price}/hour`}
-                    </span>
-                  </div>
-                  <div className="flex flex-wrap gap-1">
-                    {space.features.filter(f => f.includes('Charging') || f.includes('Fast')).map((feature, index) => (
-                      <span key={index} className="px-2 py-1 bg-green-100 text-green-700 rounded text-xs">
-                        ⚡ {feature}
-                      </span>
-                    ))}
-                  </div>
-                  <div className="mt-2 text-xs text-gray-500">
-                    Updated: {space.lastUpdated.toLocaleTimeString()}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* EV Features */}
-          <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-            <h3 className="text-lg font-semibold text-gray-900 mb-4">EV-Specific Features</h3>
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-              <div className="flex items-center space-x-3 p-4 bg-blue-50 border border-blue-200 rounded-lg">
-                <Battery className="h-6 w-6 text-blue-600" />
-                <div className="text-left">
-                  <p className="font-medium text-blue-900">Smart Charging</p>
-                  <p className="text-sm text-blue-700">Optimized charging schedules</p>
-                </div>
-              </div>
-              
-              <div className="flex items-center space-x-3 p-4 bg-green-50 border border-green-200 rounded-lg">
-                <Zap className="h-6 w-6 text-green-600" />
-                <div className="text-left">
-                  <p className="font-medium text-green-900">Real-time Availability</p>
-                  <p className="text-sm text-green-700">Live charger status updates</p>
-                </div>
-              </div>
-              
-              <div className="flex items-center space-x-3 p-4 bg-purple-50 border border-purple-200 rounded-lg">
-                <Car className="h-6 w-6 text-purple-600" />
-                <div className="text-left">
-                  <p className="font-medium text-purple-900">Vehicle Integration</p>
-                  <p className="text-sm text-purple-700">Connect with your EV app</p>
-                </div>
-              </div>
             </div>
           </div>
         </>
