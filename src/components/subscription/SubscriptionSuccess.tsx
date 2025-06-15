@@ -1,5 +1,5 @@
 import React, { useEffect } from 'react';
-import { CheckCircle, ArrowRight } from 'lucide-react';
+import { CheckCircle, ArrowRight, Crown } from 'lucide-react';
 
 interface SubscriptionSuccessProps {
   onContinue: () => void;
@@ -7,10 +7,10 @@ interface SubscriptionSuccessProps {
 
 const SubscriptionSuccess: React.FC<SubscriptionSuccessProps> = ({ onContinue }) => {
   useEffect(() => {
-    // Auto-redirect after 5 seconds
+    // Auto-redirect after 8 seconds
     const timer = setTimeout(() => {
       onContinue();
-    }, 5000);
+    }, 8000);
 
     return () => clearTimeout(timer);
   }, [onContinue]);
@@ -29,12 +29,16 @@ const SubscriptionSuccess: React.FC<SubscriptionSuccessProps> = ({ onContinue })
 
           <div className="space-y-4">
             <div className="p-4 bg-green-50 border border-green-200 rounded-lg">
-              <h3 className="font-semibold text-green-900 mb-2">What's Next?</h3>
+              <div className="flex items-center justify-center space-x-2 mb-3">
+                <Crown className="h-5 w-5 text-green-600" />
+                <h3 className="font-semibold text-green-900">Welcome to Your New Plan!</h3>
+              </div>
               <ul className="text-sm text-green-700 space-y-1 text-left">
-                <li>• Access to all premium features</li>
-                <li>• Priority customer support</li>
-                <li>• Advanced analytics and reporting</li>
+                <li>• Access to premium features</li>
                 <li>• Enhanced space management tools</li>
+                <li>• Advanced analytics and reporting</li>
+                <li>• Priority customer support</li>
+                <li>• Real-time monitoring capabilities</li>
               </ul>
             </div>
 
@@ -45,10 +49,17 @@ const SubscriptionSuccess: React.FC<SubscriptionSuccessProps> = ({ onContinue })
               <span>Continue to Dashboard</span>
               <ArrowRight className="h-4 w-4" />
             </button>
+
+            <button
+              onClick={onContinue}
+              className="w-full text-gray-600 hover:text-gray-800 transition-colors text-sm"
+            >
+              Skip and continue
+            </button>
           </div>
 
           <p className="text-xs text-gray-500 mt-6">
-            Redirecting automatically in 5 seconds...
+            Redirecting automatically in 8 seconds...
           </p>
         </div>
       </div>
