@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Loader } from '@googlemaps/js-api-loader';
 import { CurbsideSpace } from '../../types';
-import { Navigation, Zap, Route, AlertTriangle, MapPin } from 'lucide-react';
+import { searchNearbyParking, searchEVCharging, ParkopediaSpot } from '../../lib/parkopedia';
+import { Navigation, Zap, Route, AlertTriangle, MapPin, RefreshCw } from 'lucide-react';
 
 interface GoogleMapComponentProps {
   spaces: CurbsideSpace[];
@@ -30,6 +31,8 @@ const GoogleMapComponent: React.FC<GoogleMapComponentProps> = ({
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [trafficLayer, setTrafficLayer] = useState<google.maps.TrafficLayer | null>(null);
   const [mapError, setMapError] = useState<string | null>(null);
+  const [parkopediaSpots, setParkopediaSpots] = useState<ParkopediaSpot[]>([]);
+  const [lastUpdate, setLastUpdate] = useState<Date>(new Date());
 
   const apiKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY;
 
@@ -99,9 +102,15 @@ const GoogleMapComponent: React.FC<GoogleMapComponentProps> = ({
                     scaledSize: new google.maps.Size(24, 24),
                   },
                 });
+
+                // Load Parkopedia data
+                loadParkopediaData(userPos, mapInstance);
               },
               () => {
                 console.log('Geolocation permission denied');
+                const defaultLocation = { lat: 40.7128, lng: -74.0060 };
+                setUserLocation(defaultLocation);
+                loadParkopediaData(defaultLocation, mapInstance);
               }
             );
           }
@@ -114,6 +123,137 @@ const GoogleMapComponent: React.FC<GoogleMapComponentProps> = ({
 
     initMap();
   }, [apiKey]);
+
+  const loadParkopediaData = async (location: { lat: number; lng: number }, mapInstance: google.maps.Map) => {
+    try {
+      let spots: ParkopediaSpot[] = [];
+      
+      if (showEVChargers || filterType === 'parking-ev') {
+        spots = await searchEVCharging(location.lat, location.lng, 2000);
+      } else {
+        spots = await searchNearbyParking(location.lat, location.lng, {
+          radius: 1000,
+          includeEV: filterType === 'parking-ev',
+        });
+      }
+
+      setParkopediaSpots(spots);
+      addParkopediaMarkers(spots, mapInstance);
+      setLastUpdate(new Date());
+    } catch (error) {
+      console.error('Error loading Parkopedia data:', error);
+    }
+  };
+
+  const addParkopediaMarkers = (spots: ParkopediaSpot[], mapInstance: google.maps.Map) => {
+    // Clear existing Parkopedia markers
+    markers.forEach(marker => {
+      if (marker.get('isParkopedia')) {
+        marker.setMap(null);
+      }
+    });
+
+    const newMarkers: google.maps.Marker[] = [];
+
+    spots.forEach(spot => {
+      const availabilityPercentage = (spot.availability.available / spot.availability.total) * 100;
+      const markerColor = availabilityPercentage > 50 ? '#10B981' : 
+                         availabilityPercentage > 20 ? '#F59E0B' : '#EF4444';
+
+      const marker = new google.maps.Marker({
+        position: { lat: spot.latitude, lng: spot.longitude },
+        map: mapInstance,
+        title: spot.name,
+        icon: {
+          url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
+            <svg width="32" height="32" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <circle cx="16" cy="16" r="14" fill="${markerColor}" stroke="#FFFFFF" stroke-width="2"/>
+              <text x="16" y="20" text-anchor="middle" font-size="12" fill="#FFFFFF" font-weight="bold">
+                ${spot.evCharging ? '⚡' : 'P'}
+              </text>
+              ${spot.evCharging ? '<circle cx="24" cy="8" r="4" fill="#3B82F6" stroke="#FFFFFF" stroke-width="1"/>' : ''}
+            </svg>
+          `),
+          scaledSize: new google.maps.Size(32, 32),
+        },
+      });
+
+      marker.set('isParkopedia', true);
+
+      const infoWindow = new google.maps.InfoWindow({
+        content: createParkopediaInfoWindow(spot),
+      });
+
+      marker.addListener('click', () => {
+        infoWindow.open(mapInstance, marker);
+      });
+
+      newMarkers.push(marker);
+    });
+
+    setMarkers(prev => [...prev.filter(m => !m.get('isParkopedia')), ...newMarkers]);
+  };
+
+  const createParkopediaInfoWindow = (spot: ParkopediaSpot) => {
+    const availabilityPercentage = (spot.availability.available / spot.availability.total) * 100;
+    const statusColor = availabilityPercentage > 50 ? '#10B981' : 
+                       availabilityPercentage > 20 ? '#F59E0B' : '#EF4444';
+
+    return `
+      <div style="max-width: 300px; padding: 12px;">
+        <h3 style="margin: 0 0 8px 0; font-weight: bold; color: #1F2937;">${spot.name}</h3>
+        <p style="margin: 0 0 8px 0; color: #6B7280; font-size: 14px;">${spot.address}</p>
+        
+        <div style="display: flex; gap: 8px; margin: 8px 0;">
+          <span style="background: ${statusColor}20; color: ${statusColor}; padding: 4px 8px; border-radius: 12px; font-size: 12px; font-weight: 500;">
+            ${spot.availability.available}/${spot.availability.total} Available
+          </span>
+          ${spot.evCharging ? '<span style="background: #3B82F620; color: #3B82F6; padding: 4px 8px; border-radius: 12px; font-size: 12px; font-weight: 500;">⚡ EV Charging</span>' : ''}
+        </div>
+        
+        <div style="margin: 8px 0;">
+          <strong style="color: #374151;">Pricing:</strong>
+          <div style="margin-top: 4px;">
+            ${spot.pricing.rates.map(rate => 
+              `<div style="font-size: 12px; color: #6B7280;">${rate.duration}: ${spot.pricing.currency} ${rate.price}</div>`
+            ).join('')}
+          </div>
+        </div>
+        
+        ${spot.features.length > 0 ? `
+          <div style="margin: 8px 0;">
+            <strong style="color: #374151;">Features:</strong>
+            <div style="margin-top: 4px;">
+              ${spot.features.map(feature => 
+                `<span style="background: #E5E7EB; color: #374151; padding: 2px 6px; border-radius: 8px; font-size: 11px; margin-right: 4px;">${feature}</span>`
+              ).join('')}
+            </div>
+          </div>
+        ` : ''}
+        
+        ${spot.evCharging ? `
+          <div style="margin: 8px 0; padding: 8px; background: #3B82F610; border-radius: 8px;">
+            <strong style="color: #3B82F6;">EV Charging:</strong>
+            <div style="font-size: 12px; color: #1E40AF; margin-top: 4px;">
+              <div>Speed: ${spot.evCharging.chargingSpeed}</div>
+              <div>Connectors: ${spot.evCharging.connectorTypes.join(', ')}</div>
+              <div>Networks: ${spot.evCharging.networks.join(', ')}</div>
+            </div>
+          </div>
+        ` : ''}
+        
+        <div style="margin-top: 12px; padding-top: 8px; border-top: 1px solid #E5E7EB;">
+          <button onclick="window.open('https://www.google.com/maps/dir/?api=1&destination=${spot.latitude},${spot.longitude}', '_blank')" 
+                  style="background: #3B82F6; color: white; border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-size: 12px;">
+            Get Directions
+          </button>
+          <span style="font-size: 11px; color: #9CA3AF; margin-left: 8px;">
+            Updated: ${new Date(spot.availability.lastUpdated).toLocaleTimeString()}
+          </span>
+        </div>
+      </div>
+    `;
+  };
 
   useEffect(() => {
     if (map && trafficLayer) {
@@ -134,8 +274,12 @@ const GoogleMapComponent: React.FC<GoogleMapComponentProps> = ({
   useEffect(() => {
     if (!map) return;
 
-    // Clear existing markers
-    markers.forEach(marker => marker.setMap(null));
+    // Clear existing space markers
+    markers.forEach(marker => {
+      if (!marker.get('isParkopedia')) {
+        marker.setMap(null);
+      }
+    });
 
     const filteredSpaces = spaces.filter(space => {
       if (filterType === 'all') return true;
@@ -163,43 +307,8 @@ const GoogleMapComponent: React.FC<GoogleMapComponentProps> = ({
       return marker;
     });
 
-    setMarkers(newMarkers);
-
-    // Add EV charging stations if enabled
-    if (showEVChargers && map) {
-      const service = new google.maps.places.PlacesService(map);
-      service.nearbySearch(
-        {
-          location: map.getCenter()!,
-          radius: 5000,
-          type: 'gas_station',
-          keyword: 'electric vehicle charging',
-        },
-        (results, status) => {
-          if (status === google.maps.places.PlacesServiceStatus.OK && results) {
-            results.forEach(place => {
-              if (place.geometry?.location) {
-                new google.maps.Marker({
-                  position: place.geometry.location,
-                  map,
-                  title: place.name,
-                  icon: {
-                    url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
-                      <svg width="32" height="32" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
-                        <rect x="3" y="3" width="18" height="18" rx="2" fill="#10B981" stroke="#FFFFFF" stroke-width="2"/>
-                        <path d="M8 8l8 8M16 8l-8 8" stroke="#FFFFFF" stroke-width="2"/>
-                      </svg>
-                    `),
-                    scaledSize: new google.maps.Size(32, 32),
-                  },
-                });
-              }
-            });
-          }
-        }
-      );
-    }
-  }, [map, spaces, filterType, showEVChargers, onSpaceSelect]);
+    setMarkers(prev => [...prev.filter(m => m.get('isParkopedia')), ...newMarkers]);
+  }, [map, spaces, filterType, onSpaceSelect]);
 
   const getMarkerIcon = (space: CurbsideSpace) => {
     const getColor = () => {
@@ -286,6 +395,12 @@ const GoogleMapComponent: React.FC<GoogleMapComponentProps> = ({
     );
   };
 
+  const handleRefreshData = () => {
+    if (userLocation && map) {
+      loadParkopediaData(userLocation, map);
+    }
+  };
+
   // Show error message if API key is not configured
   if (mapError) {
     return (
@@ -323,6 +438,14 @@ const GoogleMapComponent: React.FC<GoogleMapComponentProps> = ({
             <span>Get Directions</span>
           </button>
         )}
+
+        <button
+          onClick={handleRefreshData}
+          className="flex items-center space-x-2 bg-white shadow-lg rounded-lg px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 transition-colors"
+        >
+          <RefreshCw className="h-4 w-4" />
+          <span>Refresh</span>
+        </button>
         
         {showEVChargers && (
           <div className="flex items-center space-x-2 bg-green-50 border border-green-200 rounded-lg px-3 py-2 text-sm">
@@ -346,9 +469,29 @@ const GoogleMapComponent: React.FC<GoogleMapComponentProps> = ({
         )}
       </div>
 
+      {/* Parkopedia Data Info */}
+      {parkopediaSpots.length > 0 && (
+        <div className="absolute bottom-4 left-4 bg-white rounded-lg shadow-lg p-3 max-w-xs">
+          <div className="flex items-center justify-between mb-2">
+            <h4 className="font-semibold text-gray-900 text-sm">Real-time Data</h4>
+            <div className="flex items-center space-x-1">
+              <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
+              <span className="text-xs text-green-600">Live</span>
+            </div>
+          </div>
+          <div className="text-xs text-gray-600 space-y-1">
+            <div>Parkopedia spots: {parkopediaSpots.length}</div>
+            <div>Last updated: {lastUpdate.toLocaleTimeString()}</div>
+            {showEVChargers && (
+              <div>EV charging stations shown</div>
+            )}
+          </div>
+        </div>
+      )}
+
       {/* Legend */}
       {map && (
-        <div className="absolute bottom-4 left-4 bg-white rounded-lg shadow-lg p-4 max-w-xs">
+        <div className="absolute bottom-4 right-4 bg-white rounded-lg shadow-lg p-4 max-w-xs">
           <h4 className="font-semibold text-gray-900 mb-3">Map Legend</h4>
           <div className="grid grid-cols-2 gap-2 text-sm">
             <div className="flex items-center space-x-2">
@@ -375,6 +518,12 @@ const GoogleMapComponent: React.FC<GoogleMapComponentProps> = ({
               <div className="w-3 h-3 bg-blue-600 rounded-full border border-white"></div>
               <span>Your Location</span>
             </div>
+            {showEVChargers && (
+              <div className="flex items-center space-x-2 col-span-2">
+                <Zap className="h-3 w-3 text-green-600" />
+                <span>EV Charging (Parkopedia)</span>
+              </div>
+            )}
           </div>
         </div>
       )}
