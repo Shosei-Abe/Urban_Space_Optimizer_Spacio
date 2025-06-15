@@ -11,6 +11,12 @@ import SubscriptionSuccess from './components/subscription/SubscriptionSuccess';
 import ParkingTab from './components/specialized/ParkingTab';
 import ParkingEVTab from './components/specialized/ParkingEVTab';
 import CongestionTab from './components/specialized/CongestionTab';
+import SchoolDropoffTab from './components/specialized/SchoolDropoffTab';
+import CyclingTab from './components/specialized/CyclingTab';
+import WasteCollectionTab from './components/specialized/WasteCollectionTab';
+import DeliveryTab from './components/specialized/DeliveryTab';
+import UsersTab from './components/specialized/UsersTab';
+import SettingsTab from './components/specialized/SettingsTab';
 import { mockSpaces, mockBookings, mockAnalytics } from './data/mockData';
 import { CurbsideSpace } from './types';
 
@@ -79,51 +85,21 @@ function App() {
       case 'parking-ev':
         return <ParkingEVTab spaces={mockSpaces} />;
       case 'school-drop':
-        return (
-          <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-8 text-center">
-            <h2 className="text-2xl font-bold text-gray-900 mb-4">School Drop-off Management</h2>
-            <p className="text-gray-600">School drop-off and pickup zone management coming soon...</p>
-          </div>
-        );
+        return <SchoolDropoffTab spaces={mockSpaces} />;
       case 'cycling':
-        return (
-          <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-8 text-center">
-            <h2 className="text-2xl font-bold text-gray-900 mb-4">Cycling Infrastructure</h2>
-            <p className="text-gray-600">Bike parking and cycling infrastructure management coming soon...</p>
-          </div>
-        );
+        return <CyclingTab spaces={mockSpaces} />;
       case 'trash-collection':
-        return (
-          <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-8 text-center">
-            <h2 className="text-2xl font-bold text-gray-900 mb-4">Waste Collection Management</h2>
-            <p className="text-gray-600">Municipal waste collection scheduling and management coming soon...</p>
-          </div>
-        );
+        return <WasteCollectionTab spaces={mockSpaces} />;
       case 'delivery':
-        return (
-          <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-8 text-center">
-            <h2 className="text-2xl font-bold text-gray-900 mb-4">Delivery Zone Management</h2>
-            <p className="text-gray-600">Last-mile delivery and loading zone management coming soon...</p>
-          </div>
-        );
+        return <DeliveryTab spaces={mockSpaces} />;
       case 'congestion':
         return <CongestionTab spaces={mockSpaces} />;
       case 'bookings':
         return <BookingManager bookings={mockBookings} />;
       case 'users':
-        return (
-          <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-8 text-center">
-            <h2 className="text-2xl font-bold text-gray-900 mb-4">User Management</h2>
-            <p className="text-gray-600">User management features coming soon...</p>
-          </div>
-        );
+        return <UsersTab />;
       case 'settings':
-        return (
-          <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-8 text-center">
-            <h2 className="text-2xl font-bold text-gray-900 mb-4">Settings</h2>
-            <p className="text-gray-600">Platform settings and configuration options coming soon...</p>
-          </div>
-        );
+        return <SettingsTab />;
       default:
         return <Dashboard analytics={mockAnalytics} />;
     }
