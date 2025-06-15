@@ -350,6 +350,3 @@ export const searchEVCharging = async (
 export const getParkingSpotDetails = async (spotId: string): Promise<ParkopediaSpot | null> => {
   return parkopediaAPI.getSpotDetails(spotId);
 };
-
-// Export API instance for direct access
-export { parkopediaAPI };
