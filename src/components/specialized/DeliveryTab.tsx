@@ -25,7 +25,7 @@ const DeliveryTab: React.FC<DeliveryTabProps> = ({ spaces }) => {
   const stats = {
     totalZones: deliverySpaces.length,
     activeDeliveries: deliverySpaces.filter(s => s.status === 'occupied').length,
-    avgDeliv eryTime: 12.5,
+    avgDeliveryTime: 12.5,
     efficiency: 87,
   };
 
