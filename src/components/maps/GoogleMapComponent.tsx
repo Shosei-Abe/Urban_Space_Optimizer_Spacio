@@ -2,7 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Loader } from '@googlemaps/js-api-loader';
 import { CurbsideSpace } from '../../types';
 import { searchNearbyParking, searchEVCharging, ParkopediaSpot, parkopediaAPI } from '../../lib/parkopedia';
-import { Navigation, Zap, Route, AlertTriangle, MapPin, RefreshCw, Info } from 'lucide-react';
+import { getNearbyEVChargers, EnodeCharger } from '../../lib/enode';
+import { Navigation, Zap, Route, AlertTriangle, MapPin, RefreshCw, Info, Battery } from 'lucide-react';
 
 interface GoogleMapComponentProps {
   spaces: CurbsideSpace[];
@@ -32,6 +33,7 @@ const GoogleMapComponent: React.FC<GoogleMapComponentProps> = ({
   const [trafficLayer, setTrafficLayer] = useState<google.maps.TrafficLayer | null>(null);
   const [mapError, setMapError] = useState<string | null>(null);
   const [parkopediaSpots, setParkopediaSpots] = useState<ParkopediaSpot[]>([]);
+  const [enodeChargers, setEnodeChargers] = useState<EnodeCharger[]>([]);
   const [lastUpdate, setLastUpdate] = useState<Date>(new Date());
   const [dataSourceInfo, setDataSourceInfo] = useState<{ source: string; description: string }>({ source: '', description: '' });
 
@@ -107,14 +109,20 @@ const GoogleMapComponent: React.FC<GoogleMapComponentProps> = ({
                   },
                 });
 
-                // Load Parkopedia data
+                // Load data for user location
                 loadParkopediaData(userPos, mapInstance);
+                if (showEVChargers) {
+                  loadEnodeData(userPos, mapInstance);
+                }
               },
               () => {
                 console.log('Geolocation permission denied');
                 const defaultLocation = { lat: 40.7128, lng: -74.0060 };
                 setUserLocation(defaultLocation);
                 loadParkopediaData(defaultLocation, mapInstance);
+                if (showEVChargers) {
+                  loadEnodeData(defaultLocation, mapInstance);
+                }
               }
             );
           }
@@ -146,6 +154,16 @@ const GoogleMapComponent: React.FC<GoogleMapComponentProps> = ({
       setLastUpdate(new Date());
     } catch (error) {
       console.error('Error loading Parkopedia data:', error);
+    }
+  };
+
+  const loadEnodeData = async (location: { lat: number; lng: number }, mapInstance: google.maps.Map) => {
+    try {
+      const chargers = await getNearbyEVChargers(location.lat, location.lng, 5000);
+      setEnodeChargers(chargers);
+      addEnodeMarkers(chargers, mapInstance);
+    } catch (error) {
+      console.error('Error loading Enode data:', error);
     }
   };
 
@@ -196,7 +214,54 @@ const GoogleMapComponent: React.FC<GoogleMapComponentProps> = ({
       newMarkers.push(marker);
     });
 
-    setMarkers(prev => [...prev.filter(m => !m.get('isParkopedia')), ...newMarkers]);
+    setMarkers(prev => [...prev.filter(m => !m.get('isParkopedia') && !m.get('isEnode')), ...newMarkers]);
+  };
+
+  const addEnodeMarkers = (chargers: EnodeCharger[], mapInstance: google.maps.Map) => {
+    // Clear existing Enode markers
+    markers.forEach(marker => {
+      if (marker.get('isEnode')) {
+        marker.setMap(null);
+      }
+    });
+
+    const newMarkers: google.maps.Marker[] = [];
+
+    chargers.forEach(charger => {
+      const statusColor = !charger.status.isOnline ? '#6B7280' :
+                         charger.status.isCharging ? '#3B82F6' : '#10B981';
+
+      const marker = new google.maps.Marker({
+        position: { lat: charger.location?.latitude || 0, lng: charger.location?.longitude || 0 },
+        map: mapInstance,
+        title: charger.displayName,
+        icon: {
+          url: 'data:image/svg+xml;charset=UTF-8,' + encodeURIComponent(`
+            <svg width="36" height="36" viewBox="0 0 36 36" fill="none" xmlns="http://www.w3.org/2000/svg">
+              <circle cx="18" cy="18" r="16" fill="${statusColor}" stroke="#FFFFFF" stroke-width="2"/>
+              <path d="M12 10h12v8l-3 3v6h-6v-6l-3-3V10z" fill="#FFFFFF"/>
+              <circle cx="28" cy="8" r="6" fill="#10B981" stroke="#FFFFFF" stroke-width="2"/>
+              <text x="28" y="12" text-anchor="middle" font-size="8" fill="#FFFFFF" font-weight="bold">E</text>
+            </svg>
+          `),
+          scaledSize: new google.maps.Size(36, 36),
+        },
+      });
+
+      marker.set('isEnode', true);
+
+      const infoWindow = new google.maps.InfoWindow({
+        content: createEnodeInfoWindow(charger),
+      });
+
+      marker.addListener('click', () => {
+        infoWindow.open(mapInstance, marker);
+      });
+
+      newMarkers.push(marker);
+    });
+
+    setMarkers(prev => [...prev.filter(m => !m.get('isEnode')), ...newMarkers]);
   };
 
   const createParkopediaInfoWindow = (spot: ParkopediaSpot) => {
@@ -267,6 +332,66 @@ const GoogleMapComponent: React.FC<GoogleMapComponentProps> = ({
     `;
   };
 
+  const createEnodeInfoWindow = (charger: EnodeCharger) => {
+    const statusColor = !charger.status.isOnline ? '#6B7280' :
+                       charger.status.isCharging ? '#3B82F6' : '#10B981';
+
+    return `
+      <div style="max-width: 300px; padding: 12px;">
+        <div style="display: flex; justify-content: space-between; align-items: start; margin-bottom: 8px;">
+          <h3 style="margin: 0; font-weight: bold; color: #1F2937; flex: 1;">⚡ ${charger.displayName}</h3>
+          <span style="background: #10B98120; color: #059669; padding: 2px 6px; border-radius: 8px; font-size: 10px; font-weight: 500;">Enode API</span>
+        </div>
+        <p style="margin: 0 0 8px 0; color: #6B7280; font-size: 14px;">${charger.vendor} ${charger.model}</p>
+        
+        <div style="margin: 8px 0; padding: 8px; background: ${statusColor}10; border-radius: 8px;">
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; font-size: 12px;">
+            <div>
+              <strong style="color: ${statusColor};">Status:</strong>
+              <div style="color: ${statusColor};">
+                ${!charger.status.isOnline ? 'Offline' :
+                  charger.status.isCharging ? 'Charging' : 'Available'}
+              </div>
+            </div>
+            <div>
+              <strong style="color: ${statusColor};">Power:</strong>
+              <div style="color: ${statusColor};">${charger.status.power} kW</div>
+            </div>
+          </div>
+        </div>
+        
+        <div style="margin: 8px 0;">
+          <strong style="color: #374151;">Capabilities:</strong>
+          <div style="margin-top: 4px; font-size: 12px;">
+            <div>Max Power: ${charger.capabilities.maxPower} kW</div>
+            <div>Connectors: ${charger.capabilities.connectorTypes.join(', ')}</div>
+            <div>Smart Charging: ${charger.capabilities.smartCharging ? 'Yes' : 'No'}</div>
+          </div>
+        </div>
+        
+        ${charger.status.isCharging ? `
+          <div style="margin: 8px 0; padding: 8px; background: #3B82F610; border-radius: 8px;">
+            <strong style="color: #3B82F6;">Currently Charging:</strong>
+            <div style="font-size: 12px; color: #1E40AF; margin-top: 4px;">
+              <div>Energy Delivered: ${charger.status.energy} kWh</div>
+              <div>Current Power: ${charger.status.power} kW</div>
+            </div>
+          </div>
+        ` : ''}
+        
+        <div style="margin-top: 12px; padding-top: 8px; border-top: 1px solid #E5E7EB;">
+          <button onclick="window.open('https://www.google.com/maps/dir/?api=1&destination=${charger.location?.latitude},${charger.location?.longitude}', '_blank')" 
+                  style="background: #10B981; color: white; border: none; padding: 8px 16px; border-radius: 6px; cursor: pointer; font-size: 12px;">
+            Navigate to Charger
+          </button>
+          <span style="font-size: 11px; color: #9CA3AF; margin-left: 8px;">
+            Updated: ${new Date(charger.status.lastUpdated).toLocaleTimeString()}
+          </span>
+        </div>
+      </div>
+    `;
+  };
+
   useEffect(() => {
     if (map && trafficLayer) {
       if (showTrafficLayer) {
@@ -288,7 +413,7 @@ const GoogleMapComponent: React.FC<GoogleMapComponentProps> = ({
 
     // Clear existing space markers
     markers.forEach(marker => {
-      if (!marker.get('isParkopedia')) {
+      if (!marker.get('isParkopedia') && !marker.get('isEnode')) {
         marker.setMap(null);
       }
     });
@@ -319,7 +444,7 @@ const GoogleMapComponent: React.FC<GoogleMapComponentProps> = ({
       return marker;
     });
 
-    setMarkers(prev => [...prev.filter(m => m.get('isParkopedia')), ...newMarkers]);
+    setMarkers(prev => [...prev.filter(m => m.get('isParkopedia') || m.get('isEnode')), ...newMarkers]);
   }, [map, spaces, filterType, onSpaceSelect]);
 
   const getMarkerIcon = (space: CurbsideSpace) => {
@@ -410,6 +535,9 @@ const GoogleMapComponent: React.FC<GoogleMapComponentProps> = ({
   const handleRefreshData = () => {
     if (userLocation && map) {
       loadParkopediaData(userLocation, map);
+      if (showEVChargers) {
+        loadEnodeData(userLocation, map);
+      }
     }
   };
 
@@ -482,25 +610,27 @@ const GoogleMapComponent: React.FC<GoogleMapComponentProps> = ({
       </div>
 
       {/* Data Source Info */}
-      {parkopediaSpots.length > 0 && (
+      {(parkopediaSpots.length > 0 || enodeChargers.length > 0) && (
         <div className="absolute bottom-4 left-4 bg-white rounded-lg shadow-lg p-3 max-w-xs">
           <div className="flex items-center justify-between mb-2">
-            <h4 className="font-semibold text-gray-900 text-sm">Parking Data</h4>
+            <h4 className="font-semibold text-gray-900 text-sm">Real-time Data</h4>
             <div className="flex items-center space-x-1">
-              <div className={`w-2 h-2 rounded-full ${parkopediaAPI.isRealApiAvailable() ? 'bg-green-500 animate-pulse' : 'bg-blue-500'}`}></div>
-              <span className={`text-xs ${parkopediaAPI.isRealApiAvailable() ? 'text-green-600' : 'text-blue-600'}`}>
-                {parkopediaAPI.isRealApiAvailable() ? 'Live' : 'Demo'}
-              </span>
+              <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
+              <span className="text-xs text-green-600">Live</span>
             </div>
           </div>
           <div className="text-xs text-gray-600 space-y-1">
-            <div>Source: {dataSourceInfo.source}</div>
-            <div>Spots shown: {parkopediaSpots.length}</div>
+            {parkopediaSpots.length > 0 && (
+              <div>Parkopedia spots: {parkopediaSpots.length}</div>
+            )}
+            {enodeChargers.length > 0 && (
+              <div>Enode chargers: {enodeChargers.length}</div>
+            )}
             <div>Last updated: {lastUpdate.toLocaleTimeString()}</div>
             {!parkopediaAPI.isRealApiAvailable() && (
               <div className="text-blue-600 mt-2">
                 <Info className="h-3 w-3 inline mr-1" />
-                Add Parkopedia API key for live data
+                Demo data shown
               </div>
             )}
           </div>
@@ -537,10 +667,16 @@ const GoogleMapComponent: React.FC<GoogleMapComponentProps> = ({
               <span>Your Location</span>
             </div>
             {showEVChargers && (
-              <div className="flex items-center space-x-2 col-span-2">
-                <Zap className="h-3 w-3 text-green-600" />
-                <span>EV Charging</span>
-              </div>
+              <>
+                <div className="flex items-center space-x-2 col-span-2">
+                  <Zap className="h-3 w-3 text-green-600" />
+                  <span>Parkopedia EV Charging</span>
+                </div>
+                <div className="flex items-center space-x-2 col-span-2">
+                  <Battery className="h-3 w-3 text-blue-600" />
+                  <span>Enode EV Chargers</span>
+                </div>
+              </>
             )}
             {!parkopediaAPI.isRealApiAvailable() && (
               <div className="flex items-center space-x-2 col-span-2">
