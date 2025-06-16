@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { useUser, useClerk } from '@clerk/clerk-react';
 import { supabase } from './lib/supabase';
 import AuthPage from './components/auth/AuthPage';
 import Header from './components/Header';
@@ -22,41 +23,23 @@ import { mockSpaces, mockBookings, mockAnalytics } from './data/mockData';
 import { CurbsideSpace } from './types';
 
 function App() {
-  const [user, setUser] = useState<any>(null);
-  const [loading, setLoading] = useState(true);
+  const { isSignedIn, user, isLoaded } = useUser();
+  const { signOut } = useClerk();
   const [activeTab, setActiveTab] = useState('dashboard');
   const [selectedSpace, setSelectedSpace] = useState<CurbsideSpace | null>(null);
   const [currentView, setCurrentView] = useState<'hero' | 'main' | 'subscription' | 'success'>('hero');
   const [darkMode, setDarkMode] = useState(false);
 
   useEffect(() => {
-    // Check initial auth state
-    supabase.auth.getSession().then(({ data: { session } }) => {
-      setUser(session?.user ?? null);
-      if (session?.user) {
-        setCurrentView('main');
-      }
-      setLoading(false);
-    });
-
-    // Listen for auth changes
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user ?? null);
-      if (session?.user) {
+    // Check if user is signed in and set appropriate view
+    if (isLoaded) {
+      if (isSignedIn) {
         setCurrentView('main');
       } else {
         setCurrentView('hero');
       }
-    });
-
-    // Load dark mode preference
-    const savedDarkMode = localStorage.getItem('darkMode');
-    if (savedDarkMode) {
-      setDarkMode(JSON.parse(savedDarkMode));
     }
-
-    return () => subscription.unsubscribe();
-  }, []);
+  }, [isSignedIn, isLoaded]);
 
   useEffect(() => {
     // Apply dark mode to document
@@ -78,12 +61,20 @@ function App() {
     }
   }, []);
 
+  useEffect(() => {
+    // Load dark mode preference
+    const savedDarkMode = localStorage.getItem('darkMode');
+    if (savedDarkMode) {
+      setDarkMode(JSON.parse(savedDarkMode));
+    }
+  }, []);
+
   const handleAuthSuccess = () => {
     setCurrentView('main');
   };
 
-  const handleLogout = () => {
-    setUser(null);
+  const handleLogout = async () => {
+    await signOut();
     setCurrentView('hero');
     setActiveTab('dashboard');
   };
@@ -101,7 +92,7 @@ function App() {
   };
 
   const handleHomeClick = () => {
-    if (user) {
+    if (isSignedIn) {
       setCurrentView('main');
       setActiveTab('dashboard');
     } else {
@@ -110,7 +101,7 @@ function App() {
   };
 
   const handleGetStarted = () => {
-    if (user) {
+    if (isSignedIn) {
       setCurrentView('main');
       setActiveTab('dashboard');
     } else {
@@ -149,7 +140,7 @@ function App() {
     }
   };
 
-  if (loading) {
+  if (!isLoaded) {
     return (
       <div className={`min-h-screen ${darkMode ? 'dark bg-gray-900' : 'bg-gray-50'} flex items-center justify-center`}>
         <div className="text-center">
@@ -164,7 +155,7 @@ function App() {
     return <HeroPage onGetStarted={handleGetStarted} />;
   }
 
-  if (!user && currentView === 'main') {
+  if (!isSignedIn && currentView === 'main') {
     return <AuthPage onAuthSuccess={handleAuthSuccess} />;
   }
 
@@ -184,6 +175,7 @@ function App() {
         onHomeClick={handleHomeClick}
         darkMode={darkMode}
         onDarkModeChange={setDarkMode}
+        user={user}
       />
       <Navigation activeTab={activeTab} onTabChange={setActiveTab} darkMode={darkMode} />
       <main className="max-w-7xl mx-auto py-8 px-6">
