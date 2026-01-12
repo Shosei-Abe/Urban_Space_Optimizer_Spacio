@@ -74,3 +74,5 @@ export const getProductById = (id: string): StripeProduct | undefined => {
 export const getProductByPriceId = (priceId: string): StripeProduct | undefined => {
   return STRIPE_PRODUCTS.find(product => product.priceId === priceId);
 };
+
+export const stripeProducts = STRIPE_PRODUCTS;
