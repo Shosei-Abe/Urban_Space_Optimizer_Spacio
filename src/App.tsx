@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { supabase } from './lib/supabase';
 import AuthPage from './components/auth/AuthPage';
 import Header from './components/Header';
-import Navigation from './components/Navigation';
+import TabNavigation from './components/TabNavigation';
 import Dashboard from './components/Dashboard';
 import SpaceMap from './components/SpaceMap';
 import BookingManager from './components/BookingManager';
@@ -20,11 +20,6 @@ import UsersTab from './components/specialized/UsersTab';
 import SettingsTab from './components/specialized/SettingsTab';
 import { mockSpaces, mockBookings, mockAnalytics } from './data/mockData';
 import { CurbsideSpace } from './types';
-import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
-import { Navigation } from './components/Navigation';
-import { HomePage } from './pages/HomePage';
-import { PricingPage } from './pages/PricingPage';
-import { SuccessPage } from './pages/SuccessPage';
 
 function App() {
   const [user, setUser] = useState<any>(null);
@@ -195,21 +190,12 @@ function App() {
         onDarkModeChange={setDarkMode}
         user={user}
       />
-      <Navigation activeTab={activeTab} onTabChange={setActiveTab} darkMode={darkMode} />
+      <TabNavigation activeTab={activeTab} onTabChange={setActiveTab} darkMode={darkMode} />
       <main className="max-w-7xl mx-auto py-8 px-6">
-    <Router>
-      <div className="min-h-screen bg-gray-50">
-        <Navigation />
-        <Routes>
-          <Route path="/" element={<HomePage />} />
-          <Route path="/pricing" element={<PricingPage />} />
-          <Route path="/success" element={<SuccessPage />} />
-        </Routes>
-      </div>
-    </Router>
+        {renderContent()}
+      </main>
+    </div>
   );
 }
 
 export default App;
-  )
-}
