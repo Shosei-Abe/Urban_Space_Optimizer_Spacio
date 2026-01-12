@@ -1,50 +1,106 @@
-import React from 'react';
-import { BarChart3, Map, Calendar, Settings, Users, Car, Zap, GraduationCap, Bike, Trash2, Truck, AlertTriangle } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Car, User, LogOut, LogIn } from 'lucide-react';
+import { supabase } from '../lib/supabase';
+import { UserSubscriptionBadge } from './UserSubscriptionBadge';
 
-interface NavigationProps {
-  activeTab: string;
-  onTabChange: (tab: string) => void;
-  darkMode: boolean;
-}
+export const Navigation: React.FC = () => {
+  const [user, setUser] = useState(null);
+  const [loading, setLoading] = useState(true);
 
-const Navigation: React.FC<NavigationProps> = ({ activeTab, onTabChange, darkMode }) => {
-  const tabs = [
-    { id: 'dashboard', label: 'Dashboard', icon: BarChart3 },
-    { id: 'map', label: 'Live Map', icon: Map },
-    { id: 'parking', label: 'Parking', icon: Car },
-    { id: 'parking-ev', label: 'Parking + EV', icon: Zap },
-    { id: 'school-drop', label: 'School Drop-off', icon: GraduationCap },
-    { id: 'cycling', label: 'Cycling', icon: Bike },
-    { id: 'trash-collection', label: 'Waste Collection', icon: Trash2 },
-    { id: 'delivery', label: 'Delivery', icon: Truck },
-    { id: 'congestion', label: 'Traffic', icon: AlertTriangle },
-    { id: 'bookings', label: 'Bookings', icon: Calendar },
-    { id: 'users', label: 'Users', icon: Users },
-    { id: 'settings', label: 'Settings', icon: Settings },
-  ];
+  useEffect(() => {
+    // Get initial user
+    const getUser = async () => {
+      const { data: { user } } = await supabase.auth.getUser();
+      setUser(user);
+      setLoading(false);
+    };
+
+    getUser();
+
+    // Listen for auth changes
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      (event, session) => {
+        setUser(session?.user ?? null);
+        setLoading(false);
+      }
+    );
+
+    return () => subscription.unsubscribe();
+  }, []);
+
+  const handleSignOut = async () => {
+    await supabase.auth.signOut();
+  };
+
+  const handleSignIn = async () => {
+    await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: {
+        redirectTo: window.location.origin
+      }
+    });
+  };
 
   return (
-    <nav className={`${darkMode ? 'bg-gray-800 border-gray-700' : 'bg-white border-gray-200'} shadow-sm border-b`}>
-      <div className="px-6">
-        <div className="flex space-x-6 overflow-x-auto">
-          {tabs.map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => onTabChange(tab.id)}
-              className={`flex items-center space-x-2 py-4 border-b-2 transition-colors whitespace-nowrap ${
-                activeTab === tab.id
-                  ? 'border-blue-600 text-blue-600'
-                  : `border-transparent ${darkMode ? 'text-gray-400 hover:text-gray-300' : 'text-gray-500 hover:text-gray-700'}`
-              }`}
+    <nav className="bg-white shadow-sm border-b border-gray-200">
+      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+        <div className="flex justify-between items-center h-16">
+          <div className="flex items-center">
+            <Link to="/" className="flex items-center space-x-2">
+              <Car className="w-8 h-8 text-blue-600" />
+              <span className="text-xl font-bold text-gray-900">ParkEasy</span>
+            </Link>
+          </div>
+
+          <div className="hidden md:flex items-center space-x-8">
+            <Link
+              to="/"
+              className="text-gray-700 hover:text-blue-600 transition-colors"
             >
-              <tab.icon className="h-5 w-5" />
-              <span className="font-medium">{tab.label}</span>
-            </button>
-          ))}
+              Home
+            </Link>
+            <Link
+              to="/pricing"
+              className="text-gray-700 hover:text-blue-600 transition-colors"
+            >
+              Pricing
+            </Link>
+          </div>
+
+          <div className="flex items-center space-x-4">
+            {user && <UserSubscriptionBadge />}
+            
+            {loading ? (
+              <div className="w-8 h-8 bg-gray-200 rounded-full animate-pulse"></div>
+            ) : user ? (
+              <div className="flex items-center space-x-3">
+                <div className="flex items-center space-x-2">
+                  <User className="w-5 h-5 text-gray-600" />
+                  <span className="text-sm text-gray-700 hidden sm:block">
+                    {user.email}
+                  </span>
+                </div>
+                <button
+                  onClick={handleSignOut}
+                  className="flex items-center space-x-1 px-3 py-2 text-sm text-gray-700 hover:text-red-600 transition-colors"
+                >
+                  <LogOut className="w-4 h-4" />
+                  <span className="hidden sm:block">Sign Out</span>
+                </button>
+              </div>
+            ) : (
+              <button
+                onClick={handleSignIn}
+                className="flex items-center space-x-2 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+              >
+                <LogIn className="w-4 h-4" />
+                <span>Sign In</span>
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </nav>
   );
 };
-
-export default Navigation;

@@ -20,6 +20,11 @@ import UsersTab from './components/specialized/UsersTab';
 import SettingsTab from './components/specialized/SettingsTab';
 import { mockSpaces, mockBookings, mockAnalytics } from './data/mockData';
 import { CurbsideSpace } from './types';
+import { BrowserRouter as Router, Routes, Route } from 'react-router-dom';
+import { Navigation } from './components/Navigation';
+import { HomePage } from './pages/HomePage';
+import { PricingPage } from './pages/PricingPage';
+import { SuccessPage } from './pages/SuccessPage';
 
 function App() {
   const [user, setUser] = useState<any>(null);
@@ -192,9 +197,16 @@ function App() {
       />
       <Navigation activeTab={activeTab} onTabChange={setActiveTab} darkMode={darkMode} />
       <main className="max-w-7xl mx-auto py-8 px-6">
-        {renderContent()}
-      </main>
-    </div>
+    <Router>
+      <div className="min-h-screen bg-gray-50">
+        <Navigation />
+        <Routes>
+          <Route path="/" element={<HomePage />} />
+          <Route path="/pricing" element={<PricingPage />} />
+          <Route path="/success" element={<SuccessPage />} />
+        </Routes>
+      </div>
+    </Router>
   );
 }
 
