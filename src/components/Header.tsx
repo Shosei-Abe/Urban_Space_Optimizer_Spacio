@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react';
 import { MapPin, Bell, User, Settings, Crown, LogOut, ChevronDown, MessageSquare, HelpCircle, Globe, UserPlus, Users as UsersIcon, Moon, Sun } from 'lucide-react';
-import { useUser, useClerk } from '@clerk/clerk-react';
 import { supabase } from '../lib/supabase';
 import { getUserSubscription } from '../lib/stripe';
 import { getProductByPriceId, formatPrice } from '../stripe-config';
@@ -14,9 +13,7 @@ interface HeaderProps {
   user?: any;
 }
 
-const Header: React.FC<HeaderProps> = ({ onSubscriptionClick, onLogout, onHomeClick, darkMode, onDarkModeChange, user: clerkUser }) => {
-  const { user } = useUser();
-  const { signOut, openUserProfile } = useClerk();
+const Header: React.FC<HeaderProps> = ({ onSubscriptionClick, onLogout, onHomeClick, darkMode, onDarkModeChange, user }) => {
   const [subscription, setSubscription] = useState<any>(null);
   const [currentProduct, setCurrentProduct] = useState<any>(null);
   const [showNotifications, setShowNotifications] = useState(false);
@@ -100,7 +97,7 @@ const Header: React.FC<HeaderProps> = ({ onSubscriptionClick, onLogout, onHomeCl
   };
 
   const handleLogout = async () => {
-    await signOut();
+    await supabase.auth.signOut();
     setShowUserMenu(false);
     onLogout();
   };
@@ -111,7 +108,7 @@ const Header: React.FC<HeaderProps> = ({ onSubscriptionClick, onLogout, onHomeCl
   };
 
   const handleAccountSettings = () => {
-    openUserProfile();
+    alert('Account settings functionality would be implemented here');
     setShowUserMenu(false);
   };
 
@@ -321,21 +318,13 @@ const Header: React.FC<HeaderProps> = ({ onSubscriptionClick, onLogout, onHomeCl
             
             {/* User Menu */}
             <div className="relative">
-              <button 
+              <button
                 onClick={() => setShowUserMenu(!showUserMenu)}
                 className={`flex items-center space-x-2 ${darkMode ? 'bg-gray-700 hover:bg-gray-600' : 'bg-gray-100 hover:bg-gray-200'} rounded-full px-3 py-2 transition-colors`}
               >
-                {user?.imageUrl ? (
-                  <img 
-                    src={user.imageUrl} 
-                    alt={user.fullName || user.firstName || 'User'} 
-                    className="h-6 w-6 rounded-full"
-                  />
-                ) : (
-                  <User className={`h-4 w-4 ${darkMode ? 'text-gray-300' : 'text-gray-600'}`} />
-                )}
+                <User className={`h-4 w-4 ${darkMode ? 'text-gray-300' : 'text-gray-600'}`} />
                 <span className={`text-sm font-medium ${darkMode ? 'text-gray-300' : 'text-gray-700'}`}>
-                  {user?.firstName || user?.fullName || 'User'}
+                  {user?.email?.split('@')[0] || 'User'}
                 </span>
                 <ChevronDown className={`h-4 w-4 ${darkMode ? 'text-gray-300' : 'text-gray-600'}`} />
               </button>
@@ -345,22 +334,14 @@ const Header: React.FC<HeaderProps> = ({ onSubscriptionClick, onLogout, onHomeCl
                   <div className={`p-4 border-b ${darkMode ? 'border-gray-700' : 'border-gray-200'}`}>
                     <div className="flex items-center space-x-3">
                       <div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center overflow-hidden">
-                        {user?.imageUrl ? (
-                          <img 
-                            src={user.imageUrl} 
-                            alt={user.fullName || user.firstName || 'User'} 
-                            className="w-full h-full object-cover"
-                          />
-                        ) : (
-                          <User className="h-5 w-5 text-blue-600" />
-                        )}
+                        <User className="h-5 w-5 text-blue-600" />
                       </div>
                       <div>
                         <p className={`text-sm font-medium ${darkMode ? 'text-white' : 'text-gray-900'}`}>
-                          {user?.fullName || user?.firstName || 'User'}
+                          {user?.email?.split('@')[0] || 'User'}
                         </p>
                         <p className={`text-xs ${darkMode ? 'text-gray-400' : 'text-gray-500'}`}>
-                          {user?.primaryEmailAddress?.emailAddress}
+                          {user?.email}
                         </p>
                         <p className="text-xs text-blue-600">{subscriptionDisplay.text} Plan</p>
                       </div>
@@ -456,22 +437,14 @@ const Header: React.FC<HeaderProps> = ({ onSubscriptionClick, onLogout, onHomeCl
                 <div className={`p-4 border ${darkMode ? 'border-blue-600 bg-gray-700' : 'border-blue-200 bg-blue-50'} rounded-lg`}>
                   <div className="flex items-center space-x-3">
                     <div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center overflow-hidden">
-                      {user?.imageUrl ? (
-                        <img 
-                          src={user.imageUrl} 
-                          alt={user.fullName || user.firstName || 'User'} 
-                          className="w-full h-full object-cover"
-                        />
-                      ) : (
-                        <User className="h-5 w-5 text-blue-600" />
-                      )}
+                      <User className="h-5 w-5 text-blue-600" />
                     </div>
                     <div>
                       <p className={`font-medium ${darkMode ? 'text-blue-300' : 'text-blue-900'}`}>
-                        {user?.fullName || user?.firstName || 'Current User'}
+                        {user?.email?.split('@')[0] || 'Current User'}
                       </p>
                       <p className={`text-sm ${darkMode ? 'text-blue-400' : 'text-blue-700'}`}>
-                        {user?.primaryEmailAddress?.emailAddress}
+                        {user?.email}
                       </p>
                       <span className={`text-xs ${darkMode ? 'bg-blue-700 text-blue-200' : 'bg-blue-200 text-blue-800'} px-2 py-1 rounded`}>Current</span>
                     </div>

@@ -1,6 +1,7 @@
 import React from 'react';
-import { SignIn, SignUp } from '@clerk/clerk-react';
 import { MapPin, Shield, Zap, Globe, Users, TrendingUp } from 'lucide-react';
+import LoginForm from './LoginForm';
+import SignupForm from './SignupForm';
 
 interface AuthPageProps {
   onAuthSuccess: () => void;
@@ -137,72 +138,17 @@ const AuthPage: React.FC<AuthPageProps> = ({ onAuthSuccess }) => {
             </div>
           </div>
 
-          {/* Clerk Auth Components */}
-          <div className="bg-white rounded-2xl shadow-xl border border-gray-200 overflow-hidden">
-            {isSignUp ? (
-              <SignUp
-                routing="hash"
-                signInUrl="#sign-in"
-                afterSignUpUrl="/"
-                appearance={{
-                  elements: {
-                    rootBox: "w-full",
-                    card: "shadow-none border-none bg-transparent p-8",
-                    headerTitle: "text-2xl font-bold text-gray-900 mb-2",
-                    headerSubtitle: "text-gray-600 mb-6",
-                    socialButtonsBlockButton: "w-full mb-3 border border-gray-300 hover:bg-gray-50 transition-colors py-3 px-4 rounded-lg",
-                    socialButtonsBlockButtonText: "font-medium text-gray-700",
-                    socialButtonsBlockButtonArrow: "text-gray-400",
-                    dividerLine: "bg-gray-200",
-                    dividerText: "text-gray-500 text-sm px-4",
-                    formFieldInput: "w-full px-3 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-gray-900",
-                    formFieldLabel: "text-gray-700 font-medium mb-2",
-                    formButtonPrimary: "w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-3 px-4 rounded-lg transition-colors mt-4",
-                    footerActionLink: "text-blue-600 hover:text-blue-700 font-medium",
-                    identityPreviewText: "text-gray-700",
-                    identityPreviewEditButton: "text-blue-600 hover:text-blue-700",
-                    formFieldInputShowPasswordButton: "text-gray-500 hover:text-gray-700",
-                    otpCodeFieldInput: "border border-gray-300 rounded-lg text-center",
-                    formFieldSuccessText: "text-green-600",
-                    formFieldErrorText: "text-red-600",
-                    alertText: "text-red-600",
-                    formFieldHintText: "text-gray-500 text-sm",
-                  }
-                }}
-              />
-            ) : (
-              <SignIn
-                routing="hash"
-                signUpUrl="#sign-up"
-                afterSignInUrl="/"
-                appearance={{
-                  elements: {
-                    rootBox: "w-full",
-                    card: "shadow-none border-none bg-transparent p-8",
-                    headerTitle: "text-2xl font-bold text-gray-900 mb-2",
-                    headerSubtitle: "text-gray-600 mb-6",
-                    socialButtonsBlockButton: "w-full mb-3 border border-gray-300 hover:bg-gray-50 transition-colors py-3 px-4 rounded-lg",
-                    socialButtonsBlockButtonText: "font-medium text-gray-700",
-                    socialButtonsBlockButtonArrow: "text-gray-400",
-                    dividerLine: "bg-gray-200",
-                    dividerText: "text-gray-500 text-sm px-4",
-                    formFieldInput: "w-full px-3 py-3 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent text-gray-900",
-                    formFieldLabel: "text-gray-700 font-medium mb-2",
-                    formButtonPrimary: "w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-3 px-4 rounded-lg transition-colors mt-4",
-                    footerActionLink: "text-blue-600 hover:text-blue-700 font-medium",
-                    identityPreviewText: "text-gray-700",
-                    identityPreviewEditButton: "text-blue-600 hover:text-blue-700",
-                    formFieldInputShowPasswordButton: "text-gray-500 hover:text-gray-700",
-                    otpCodeFieldInput: "border border-gray-300 rounded-lg text-center",
-                    formFieldSuccessText: "text-green-600",
-                    formFieldErrorText: "text-red-600",
-                    alertText: "text-red-600",
-                    formFieldHintText: "text-gray-500 text-sm",
-                  }
-                }}
-              />
-            )}
-          </div>
+          {isSignUp ? (
+            <SignupForm
+              onSuccess={onAuthSuccess}
+              onSwitchToLogin={() => setIsSignUp(false)}
+            />
+          ) : (
+            <LoginForm
+              onSuccess={onAuthSuccess}
+              onSwitchToSignup={() => setIsSignUp(true)}
+            />
+          )}
 
           {/* Security Notice */}
           <div className="mt-6 p-4 bg-blue-50 border border-blue-200 rounded-lg">

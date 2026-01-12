@@ -1,5 +1,4 @@
 import React, { useState, useEffect } from 'react';
-import { useUser, useClerk } from '@clerk/clerk-react';
 import { supabase } from './lib/supabase';
 import AuthPage from './components/auth/AuthPage';
 import Header from './components/Header';
@@ -23,26 +22,43 @@ import { mockSpaces, mockBookings, mockAnalytics } from './data/mockData';
 import { CurbsideSpace } from './types';
 
 function App() {
-  const { isSignedIn, user, isLoaded } = useUser();
-  const { signOut } = useClerk();
+  const [user, setUser] = useState<any>(null);
+  const [isLoaded, setIsLoaded] = useState(false);
   const [activeTab, setActiveTab] = useState('dashboard');
   const [selectedSpace, setSelectedSpace] = useState<CurbsideSpace | null>(null);
   const [currentView, setCurrentView] = useState<'hero' | 'main' | 'subscription' | 'success'>('hero');
   const [darkMode, setDarkMode] = useState(false);
 
   useEffect(() => {
-    // Check if user is signed in and set appropriate view
-    if (isLoaded) {
-      if (isSignedIn) {
+    const initializeAuth = async () => {
+      const { data: { session } } = await supabase.auth.getSession();
+      setUser(session?.user ?? null);
+      setIsLoaded(true);
+
+      if (session?.user) {
         setCurrentView('main');
       } else {
         setCurrentView('hero');
       }
-    }
-  }, [isSignedIn, isLoaded]);
+    };
+
+    initializeAuth();
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
+      (() => {
+        setUser(session?.user ?? null);
+        if (session?.user) {
+          setCurrentView('main');
+        } else {
+          setCurrentView('hero');
+        }
+      })();
+    });
+
+    return () => subscription.unsubscribe();
+  }, []);
 
   useEffect(() => {
-    // Apply dark mode to document
     if (darkMode) {
       document.documentElement.classList.add('dark');
     } else {
@@ -52,17 +68,14 @@ function App() {
   }, [darkMode]);
 
   useEffect(() => {
-    // Check for success URL parameter
     const urlParams = new URLSearchParams(window.location.search);
     if (urlParams.get('success') === 'true') {
       setCurrentView('success');
-      // Clean up URL
       window.history.replaceState({}, document.title, window.location.pathname);
     }
   }, []);
 
   useEffect(() => {
-    // Load dark mode preference
     const savedDarkMode = localStorage.getItem('darkMode');
     if (savedDarkMode) {
       setDarkMode(JSON.parse(savedDarkMode));
@@ -74,7 +87,7 @@ function App() {
   };
 
   const handleLogout = async () => {
-    await signOut();
+    await supabase.auth.signOut();
     setCurrentView('hero');
     setActiveTab('dashboard');
   };
@@ -92,7 +105,7 @@ function App() {
   };
 
   const handleHomeClick = () => {
-    if (isSignedIn) {
+    if (user) {
       setCurrentView('main');
       setActiveTab('dashboard');
     } else {
@@ -101,11 +114,11 @@ function App() {
   };
 
   const handleGetStarted = () => {
-    if (isSignedIn) {
+    if (user) {
       setCurrentView('main');
       setActiveTab('dashboard');
     } else {
-      setCurrentView('main'); // This will show the auth page
+      setCurrentView('main');
     }
   };
 
@@ -155,7 +168,7 @@ function App() {
     return <HeroPage onGetStarted={handleGetStarted} />;
   }
 
-  if (!isSignedIn && currentView === 'main') {
+  if (!user && currentView === 'main') {
     return <AuthPage onAuthSuccess={handleAuthSuccess} />;
   }
 
@@ -169,8 +182,8 @@ function App() {
 
   return (
     <div className={`min-h-screen ${darkMode ? 'dark bg-gray-900' : 'bg-gray-50'}`}>
-      <Header 
-        onSubscriptionClick={handleSubscriptionClick} 
+      <Header
+        onSubscriptionClick={handleSubscriptionClick}
         onLogout={handleLogout}
         onHomeClick={handleHomeClick}
         darkMode={darkMode}
