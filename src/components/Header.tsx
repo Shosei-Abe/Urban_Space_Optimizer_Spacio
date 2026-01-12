@@ -55,14 +55,24 @@ const Header: React.FC<HeaderProps> = ({ onSubscriptionClick, onLogout, onHomeCl
           
           // Use reverse geocoding to get city name
           try {
+            const controller = new AbortController();
+            const timeoutId = setTimeout(() => controller.abort(), 3000);
+
             const response = await fetch(
-              `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lng}&localityLanguage=en`
+              `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lng}&localityLanguage=en`,
+              { signal: controller.signal }
             );
-            const data = await response.json();
-            const city = data.city || data.locality || data.principalSubdivision || 'Unknown City';
-            setUserCity(city);
+
+            clearTimeout(timeoutId);
+
+            if (response.ok) {
+              const data = await response.json();
+              const city = data.city || data.locality || data.principalSubdivision || 'Unknown City';
+              setUserCity(city);
+            } else {
+              setUserCity('Current Location');
+            }
           } catch (error) {
-            console.error('Error getting city name:', error);
             // Fallback to approximate city based on coordinates
             const cities = [
               { name: 'New York', lat: 40.7128, lng: -74.0060 },
@@ -72,10 +82,10 @@ const Header: React.FC<HeaderProps> = ({ onSubscriptionClick, onLogout, onHomeCl
               { name: 'Phoenix', lat: 33.4484, lng: -112.0740 },
               { name: 'Philadelphia', lat: 39.9526, lng: -75.1652 },
             ];
-            
+
             let closestCity = cities[0];
             let minDistance = Infinity;
-            
+
             cities.forEach(city => {
               const distance = Math.sqrt(
                 Math.pow(lat - city.lat, 2) + Math.pow(lng - city.lng, 2)
@@ -85,7 +95,7 @@ const Header: React.FC<HeaderProps> = ({ onSubscriptionClick, onLogout, onHomeCl
                 closestCity = city;
               }
             });
-            
+
             setUserCity(closestCity.name);
           }
         },

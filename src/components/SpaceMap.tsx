@@ -43,14 +43,24 @@ const SpaceMap: React.FC<SpaceMapProps> = ({ spaces, onSpaceSelect }) => {
 
         // Get city name from coordinates
         try {
+          const controller = new AbortController();
+          const timeoutId = setTimeout(() => controller.abort(), 3000);
+
           const response = await fetch(
-            `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${location.lat}&longitude=${location.lng}&localityLanguage=en`
+            `https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${location.lat}&longitude=${location.lng}&localityLanguage=en`,
+            { signal: controller.signal }
           );
-          const data = await response.json();
-          const city = data.city || data.locality || data.principalSubdivision || 'Current Location';
-          setCurrentCity(city);
+
+          clearTimeout(timeoutId);
+
+          if (response.ok) {
+            const data = await response.json();
+            const city = data.city || data.locality || data.principalSubdivision || 'Current Location';
+            setCurrentCity(city);
+          } else {
+            setCurrentCity('Current Location');
+          }
         } catch (error) {
-          console.error('Error getting city name:', error);
           setCurrentCity('Current Location');
         }
 
