@@ -101,11 +101,17 @@ class EnodeAPI {
       'Content-Type': 'application/json',
     };
 
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 10000);
+
     const response = await fetch(this.baseUrl, {
       method: 'POST',
       headers,
       body: JSON.stringify({ action, ...params }),
+      signal: controller.signal
     });
+
+    clearTimeout(timeoutId);
 
     if (!response.ok) {
       throw new Error(`Enode proxy request failed: ${response.status} ${response.statusText}`);

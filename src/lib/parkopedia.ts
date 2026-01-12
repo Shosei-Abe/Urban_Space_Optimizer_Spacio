@@ -79,8 +79,15 @@ class ParkopediaAPI {
         ...(params.duration && { duration: params.duration.toString() }),
       });
 
-      const response = await fetch(`${this.baseUrl}/parking/search?${queryParams}`);
-      
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 5000);
+
+      const response = await fetch(`${this.baseUrl}/parking/search?${queryParams}`, {
+        signal: controller.signal
+      });
+
+      clearTimeout(timeoutId);
+
       if (!response.ok) {
         throw new Error(`Parkopedia API error: ${response.status}`);
       }
@@ -99,8 +106,15 @@ class ParkopediaAPI {
     }
 
     try {
-      const response = await fetch(`${this.baseUrl}/parking/spot/${spotId}?key=${this.apiKey}`);
-      
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 5000);
+
+      const response = await fetch(`${this.baseUrl}/parking/spot/${spotId}?key=${this.apiKey}`, {
+        signal: controller.signal
+      });
+
+      clearTimeout(timeoutId);
+
       if (!response.ok) {
         throw new Error(`Parkopedia API error: ${response.status}`);
       }

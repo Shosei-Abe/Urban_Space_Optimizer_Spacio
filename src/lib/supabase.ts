@@ -46,6 +46,9 @@ export const createCheckoutSession = async (priceId: string) => {
     throw new Error('User must be authenticated');
   }
 
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 10000);
+
   const response = await fetch(`${supabaseUrl}/functions/v1/create-checkout`, {
     method: 'POST',
     headers: {
@@ -57,7 +60,10 @@ export const createCheckoutSession = async (priceId: string) => {
       userId: user.id,
       userEmail: user.email,
     }),
+    signal: controller.signal
   });
+
+  clearTimeout(timeoutId);
 
   if (!response.ok) {
     throw new Error('Failed to create checkout session');

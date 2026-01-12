@@ -21,6 +21,9 @@ export async function createCheckoutSession({
 
   const apiUrl = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/stripe-checkout`;
 
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 10000);
+
   const response = await fetch(apiUrl, {
     method: 'POST',
     headers: {
@@ -33,7 +36,10 @@ export async function createCheckoutSession({
       success_url: successUrl,
       cancel_url: cancelUrl,
     }),
+    signal: controller.signal
   });
+
+  clearTimeout(timeoutId);
 
   if (!response.ok) {
     const error = await response.json();
