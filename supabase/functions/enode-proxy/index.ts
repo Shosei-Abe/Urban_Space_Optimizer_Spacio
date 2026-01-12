@@ -26,7 +26,7 @@ const ENODE_CLIENT_SECRET = '20beb055fa78f6b2051e02d18499b60c7c1a0665';
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, PUT, DELETE, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Authorization",
+  "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Client-Info, Apikey",
 };
 
 interface EnodeTokenResponse {
