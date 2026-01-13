@@ -8,7 +8,7 @@ export interface StripeProduct {
   mode: 'subscription' | 'payment';
 }
 
-export const STRIPE_PRODUCTS: StripeProduct[] = [
+export const stripeProducts: StripeProduct[] = [
   {
     id: 'prod_SVC51otdcS3LU6',
     priceId: 'price_1RaBgtQRwyr4ayDG6lJUK3I1',
@@ -66,13 +66,3 @@ export const formatPrice = (price: number, currency: string): string => {
     maximumFractionDigits: 0,
   }).format(price);
 };
-
-export const getProductById = (id: string): StripeProduct | undefined => {
-  return STRIPE_PRODUCTS.find(product => product.id === id);
-};
-
-export const getProductByPriceId = (priceId: string): StripeProduct | undefined => {
-  return STRIPE_PRODUCTS.find(product => product.priceId === priceId);
-};
-
-export const stripeProducts = STRIPE_PRODUCTS;
