@@ -1,3 +1,6 @@
+/** Budapest parking zones A-D (HSUP data audit). */
+export type ParkingZone = 'A' | 'B' | 'C' | 'D';
+
 export interface CurbsideSpace {
   id: string;
   location: string;
@@ -14,6 +17,8 @@ export interface CurbsideSpace {
   capacity?: number; // for cycling spaces or multiple vehicle spots
   vehicleTypes?: string[]; // allowed vehicle types
   priority?: 'low' | 'medium' | 'high' | 'emergency';
+  /** Budapest zone A-D; inferred from price when absent (demo data). */
+  zone?: ParkingZone;
 }
 
 export interface TimeRestriction {

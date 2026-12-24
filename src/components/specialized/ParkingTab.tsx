@@ -4,6 +4,8 @@ import { CurbsideSpace } from '../../types';
 import GoogleMapComponent from '../maps/GoogleMapComponent';
 import SpaceCard from '../SpaceCard';
 import ParkingDataInfo from '../ParkingDataInfo';
+import OccupancyPanel from '../OccupancyPanel';
+import { estimateOccupancy, haversineKm } from '../../lib/occupancy';
 
 interface ParkingTabProps {
   spaces: CurbsideSpace[];
@@ -17,6 +19,7 @@ const ParkingTab: React.FC<ParkingTabProps> = ({ spaces }) => {
   const [userLocation, setUserLocation] = useState<{ lat: number; lng: number } | null>(null);
   const [currentCity, setCurrentCity] = useState<string>('');
   const [locationLoading, setLocationLoading] = useState(true);
+  const [evOnly, setEvOnly] = useState(false);
 
   const parkingSpaces = spaces.filter(space => space.type === 'parking');
 
@@ -29,8 +32,9 @@ const ParkingTab: React.FC<ParkingTabProps> = ({ spaces }) => {
     const matchesDuration = durationFilter === 'all' ||
                            (durationFilter === 'short' && space.maxDuration <= 120) ||
                            (durationFilter === 'long' && space.maxDuration > 120);
-    
-    return matchesSearch && matchesPrice && matchesDuration;
+    const matchesEv = !evOnly || space.features.includes('EV Charging');
+
+    return matchesSearch && matchesPrice && matchesDuration && matchesEv;
   });
 
   const stats = {
@@ -47,9 +51,9 @@ const ParkingTab: React.FC<ParkingTabProps> = ({ spaces }) => {
   const getCurrentLocation = async () => {
     if (!navigator.geolocation) {
       console.log('Geolocation is not supported');
-      const defaultLocation = { lat: 40.7128, lng: -74.0060 }; // NYC
+      const defaultLocation = { lat: 47.4979, lng: 19.0402 }; // Budapest (HSUP target city)
       setUserLocation(defaultLocation);
-      setCurrentCity('New York (Default)');
+      setCurrentCity('Budapest (Default)');
       setLocationLoading(false);
       return;
     }
@@ -90,9 +94,9 @@ const ParkingTab: React.FC<ParkingTabProps> = ({ spaces }) => {
       (error) => {
         console.log('Geolocation permission denied or failed:', error);
         // Fallback to default location
-        const defaultLocation = { lat: 40.7128, lng: -74.0060 }; // NYC
+        const defaultLocation = { lat: 47.4979, lng: 19.0402 }; // Budapest (HSUP target city)
         setUserLocation(defaultLocation);
-        setCurrentCity('New York (Default)');
+        setCurrentCity('Budapest (Default)');
         setLocationLoading(false);
       },
       {
@@ -169,6 +173,19 @@ const ParkingTab: React.FC<ParkingTabProps> = ({ spaces }) => {
             <option value="short">Short-term (≤2h)</option>
             <option value="long">Long-term (&gt;2h)</option>
           </select>
+
+          <button
+            type="button"
+            aria-pressed={evOnly}
+            onClick={() => setEvOnly((value) => !value)}
+            className={`px-4 py-2 border rounded-lg transition-colors ${
+              evOnly
+                ? 'bg-emerald-600 border-emerald-600 text-white'
+                : 'border-gray-300 text-gray-700 hover:border-emerald-400'
+            }`}
+          >
+            EV charging only
+          </button>
         </div>
       </div>
 
@@ -191,7 +208,7 @@ const ParkingTab: React.FC<ParkingTabProps> = ({ spaces }) => {
               <p className="text-3xl font-bold text-green-600 mt-2">{stats.available}</p>
               <div className="flex items-center space-x-1 mt-1">
                 <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
-                <span className="text-xs text-green-600">Live</span>
+                <span className="text-xs text-green-600">Demo data</span>
               </div>
             </div>
             <MapPin className="h-8 w-8 text-green-600" />
@@ -225,13 +242,27 @@ const ParkingTab: React.FC<ParkingTabProps> = ({ spaces }) => {
         {/* Map */}
         <div className="lg:col-span-2 bg-white rounded-xl shadow-sm border border-gray-200 p-6">
           <div className="flex items-center justify-between mb-4">
-            <h3 className="text-lg font-semibold text-gray-900">Real-time Parking Map</h3>
+            <h3 className="text-lg font-semibold text-gray-900">Parking Map</h3>
             <div className="flex items-center space-x-2">
               <div className="flex items-center space-x-1">
                 <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse"></div>
-                <span className="text-xs text-green-600 font-medium">Live Updates</span>
+                <span className="text-xs text-green-600 font-medium">Demo spaces</span>
               </div>
-              <button className="flex items-center space-x-2 px-3 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors">
+              <button
+                type="button"
+                disabled={!selectedSpace}
+                onClick={() => {
+                  if (!selectedSpace) return;
+                  const { lat, lng } = selectedSpace.coordinates;
+                  window.open(
+                    `https://www.google.com/maps/dir/?api=1&destination=${lat},${lng}`,
+                    '_blank',
+                    'noopener,noreferrer',
+                  );
+                }}
+                className="flex items-center space-x-2 px-3 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                title={selectedSpace ? 'Open directions in Google Maps' : 'Select a space first'}
+              >
                 <Navigation className="h-4 w-4" />
                 <span>Navigate</span>
               </button>
@@ -245,6 +276,7 @@ const ParkingTab: React.FC<ParkingTabProps> = ({ spaces }) => {
               selectedSpace={selectedSpace}
               filterType="parking"
               showRouting={true}
+              showTrafficLayer={true}
             />
           </div>
         </div>
@@ -271,12 +303,20 @@ const ParkingTab: React.FC<ParkingTabProps> = ({ spaces }) => {
         </div>
       </div>
 
+      <OccupancyPanel
+        spaces={filteredSpaces}
+        selectedSpace={selectedSpace}
+        origin={userLocation}
+        needsEvCharging={evOnly}
+        onSelect={setSelectedSpace}
+      />
+
       {/* Parking Data Info */}
       <ParkingDataInfo />
 
       {/* Real-time Availability List */}
       <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
-        <h3 className="text-lg font-semibold text-gray-900 mb-4">Real-time Availability</h3>
+        <h3 className="text-lg font-semibold text-gray-900 mb-4">Availability &amp; estimated occupancy</h3>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
           {filteredSpaces.slice(0, 6).map((space) => (
             <div
@@ -308,6 +348,10 @@ const ParkingTab: React.FC<ParkingTabProps> = ({ spaces }) => {
                   {space.price === 0 ? 'Free' : `$${space.price}/hour`}
                 </span>
               </div>
+              <p className="text-xs text-gray-500 mt-2">
+                Est. occupancy {Math.round(estimateOccupancy(space).occupancyRate * 100)}%
+                {' '}(Zone {estimateOccupancy(space).zone}, simulated)
+              </p>
               {space.features.includes('EV Charging') && (
                 <div className="mt-2">
                   <span className="px-2 py-1 bg-green-100 text-green-700 rounded text-xs">
@@ -324,7 +368,20 @@ const ParkingTab: React.FC<ParkingTabProps> = ({ spaces }) => {
       <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-6">
         <h3 className="text-lg font-semibold text-gray-900 mb-4">Quick Actions</h3>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <button className="flex items-center space-x-3 p-4 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 transition-colors">
+          <button
+            type="button"
+            onClick={() => {
+              const candidates = filteredSpaces.filter((s) => s.status === 'available');
+              if (!userLocation || candidates.length === 0) return;
+              const nearest = [...candidates].sort(
+                (a, b) =>
+                  haversineKm(userLocation, a.coordinates) -
+                  haversineKm(userLocation, b.coordinates),
+              )[0];
+              setSelectedSpace(nearest);
+            }}
+            className="flex items-center space-x-3 p-4 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 transition-colors"
+          >
             <Car className="h-6 w-6 text-blue-600" />
             <div className="text-left">
               <p className="font-medium text-blue-900">Find Nearest Parking</p>
@@ -332,7 +389,12 @@ const ParkingTab: React.FC<ParkingTabProps> = ({ spaces }) => {
             </div>
           </button>
           
-          <button className="flex items-center space-x-3 p-4 bg-green-50 border border-green-200 rounded-lg hover:bg-green-100 transition-colors">
+          <button
+            type="button"
+            aria-pressed={evOnly}
+            onClick={() => setEvOnly((value) => !value)}
+            className="flex items-center space-x-3 p-4 bg-green-50 border border-green-200 rounded-lg hover:bg-green-100 transition-colors"
+          >
             <div className="h-6 w-6 bg-green-600 rounded flex items-center justify-center">
               <span className="text-white text-sm">⚡</span>
             </div>
@@ -342,11 +404,20 @@ const ParkingTab: React.FC<ParkingTabProps> = ({ spaces }) => {
             </div>
           </button>
           
-          <button className="flex items-center space-x-3 p-4 bg-purple-50 border border-purple-200 rounded-lg hover:bg-purple-100 transition-colors">
+          <button
+            type="button"
+            onClick={() => {
+              // No reservation backend is configured; surface the best
+              // currently available space instead of pretending to book it.
+              const best = filteredSpaces.find((s) => s.status === 'available');
+              if (best) setSelectedSpace(best);
+            }}
+            className="flex items-center space-x-3 p-4 bg-purple-50 border border-purple-200 rounded-lg hover:bg-purple-100 transition-colors"
+          >
             <Clock className="h-6 w-6 text-purple-600" />
             <div className="text-left">
               <p className="font-medium text-purple-900">Reserve in Advance</p>
-              <p className="text-sm text-purple-700">Book for future dates</p>
+              <p className="text-sm text-purple-700">Show best available space (booking not configured)</p>
             </div>
           </button>
         </div>
