@@ -6,7 +6,17 @@
 [![Supabase](https://img.shields.io/badge/Supabase-2.49.1-green.svg)](https://supabase.com/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 
-> Transform your city with intelligent curbside management. From parking to deliveries, school zones to cycling infrastructure - manage it all with real-time data and smart automation.
+> Transform your city with intelligent curbside management. From parking to deliveries, school zones to cycling infrastructure.
+
+> **Prototype status (HSUP, Dec 2024–Aug 2025):** this is an application
+> prototype for urban curbside management and space optimization, targeting
+> Budapest. Parking spaces shown by default are demo data; occupancy figures
+> are simulated estimates from a time-of-day / zone (A–D) / traffic model
+> (`src/lib/occupancy.ts`), not live sensor readings. Real-time data requires
+> configuring the optional external APIs below (Google Maps, Parkopedia,
+> Enode, Stripe, Supabase). See
+> [`docs/HSUP_COMPLIANCE.md`](docs/HSUP_COMPLIANCE.md) for the documented
+> feature list versus what is implemented.
 
 ## 🌟 Features
 
@@ -96,8 +106,8 @@
 
 1. **Clone the repository**
    ```bash
-   git clone https://github.com/Shosei-Abe/UrbanSpace-Optimizer.git
-   cd UrbanSpace-Optimizer
+   git clone https://github.com/Shosei-Abe/Urban_Space_Optimizer_Spacio.git
+   cd Urban_Space_Optimizer_Spacio
    ```
 
 2. **Install dependencies**
@@ -155,7 +165,7 @@
 4. Without this key, the app uses enhanced mock data
 
 ### Enode API Setup (Optional)
-The app includes pre-configured sandbox credentials for Enode API. For production use:
+No Enode credentials are bundled with this repository. Configure your own sandbox or production credentials in the Edge Function environment:
 1. Sign up at [Enode](https://www.enode.io/)
 2. Get your production credentials
 3. Update the Edge Function configuration
@@ -176,13 +186,11 @@ The app includes pre-configured sandbox credentials for Enode API. For productio
 5. **Manage Subscriptions**: Upgrade to access premium features
 
 ### Key Features
-- **Real-time Map**: View live availability of all space types
+- **Map**: View demo spaces, plus live data when the optional APIs are configured
 - **Smart Filtering**: Filter by space type, availability, and features
 - **Booking System**: Reserve spaces with flexible duration options
 - **EV Integration**: Find and control EV charging stations
 - **Analytics Dashboard**: Monitor usage patterns and revenue
-- **Multi-language Support**: Available in multiple languages
-- **Dark Mode**: Toggle between light and dark themes
 
 ## 🏗️ Project Structure
 
